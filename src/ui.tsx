@@ -48,7 +48,7 @@ export const Label = ({ children }: { children: ReactNode }) => (
 );
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[s.card, style]}>{children}</View>;
+  return <View style={[s.card, { backgroundColor: C.panel }, style]}>{children}</View>;
 }
 
 export function Bar({ pct, color = C.teal, height = 10 }: { pct: number; color?: string; height?: number }) {
@@ -66,7 +66,7 @@ export function Button({ title, onPress, kind = 'primary', disabled, style }: {
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const bg = kind === 'primary' ? C.gold : kind === 'danger' ? '#3D1E2C' : C.panel2;
+  const bg = kind === 'primary' ? C.gold : C.panel2;
   const fg = kind === 'primary' ? C.bg : kind === 'danger' ? C.danger : C.text;
   return (
     <Pressable
@@ -86,7 +86,7 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={[s.chip, active && { backgroundColor: C.gold, borderColor: C.gold }]}
+      style={[s.chip, { borderColor: C.line }, active && { backgroundColor: C.gold, borderColor: C.gold }]}
     >
       <T size={14} weight="600" color={active ? C.bg : C.text}>{label}</T>
     </Pressable>
@@ -94,21 +94,25 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
 }
 
 const s = StyleSheet.create({
-  card: { backgroundColor: C.panel, borderRadius: 18, padding: 16, gap: 10 },
+  card: { borderRadius: 18, padding: 16, gap: 10 },
   btn: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   chip: {
     minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: C.line,
     justifyContent: 'center',
   },
 });
 
+/** Text input style. A getter so it picks up the current realm's colors. */
 export const input: TextStyle = {
-  backgroundColor: C.panel2,
-  color: C.text,
+  get backgroundColor() {
+    return C.panel2;
+  },
+  get color() {
+    return C.text;
+  },
   borderRadius: 12,
   paddingHorizontal: 12,
   minHeight: 48,

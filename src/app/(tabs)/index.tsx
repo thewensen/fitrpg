@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { fromKg } from '../../game/engine';
-import { CLASSES, STATS } from '../../game/exercises';
+import { STATS } from '../../game/exercises';
 import { liftDef } from '../../game/performance';
+import { W } from '../../theme';
 import { useGame } from '../../store';
 import { Bar, Button, C, Card, Label, Screen, T } from '../../ui';
 import { useHero } from '../../useHero';
@@ -26,8 +27,8 @@ export default function Hero() {
     <Screen>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <T size={22} weight="800" color={C.gold}>FitRPG</T>
-        <View style={{ backgroundColor: '#2A1E14', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}>
-          <T size={14} weight="800" color="#FFB25B">
+        <View style={{ backgroundColor: C.goldDark, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}>
+          <T size={14} weight="800" color={C.gold}>
             {h.weekly.streak}-week streak{h.weekly.shields > 0 ? ` · ${h.weekly.shields} shield${h.weekly.shields > 1 ? 's' : ''}` : ''}
           </T>
         </View>
@@ -35,7 +36,7 @@ export default function Hero() {
 
       <Card>
         <T size={12} weight="800" color={C.muted} style={{ letterSpacing: 1 }}>
-          {CLASSES[h.profile.heroClass].name.toUpperCase()} · {h.profile.name}
+          {W.classes[h.profile.heroClass].toUpperCase()} · {h.profile.name}
           {h.titles.length ? ` · ${h.titles[h.titles.length - 1]}` : ''}
         </T>
         <T size={32} weight="800">Level {h.level}</T>
@@ -52,7 +53,7 @@ export default function Hero() {
             <T size={12} color={C.muted}>{Math.round(h.form * 100)}% of your peak</T>
           </View>
           <View style={{ gap: 4 }}>
-            <T size={12} weight="800" color={C.muted}>RENOWN</T>
+            <T size={12} weight="800" color={C.muted}>{W.currency.toUpperCase()}</T>
             <T size={20} weight="800" color={C.gold}>{h.renown}</T>
           </View>
         </View>
@@ -60,9 +61,9 @@ export default function Hero() {
 
       {h.plateaus.length > 0 && (
         <Pressable accessibilityRole="button" onPress={() => router.push('/quests')}>
-          <Card style={{ backgroundColor: '#2A1620', borderWidth: 1, borderColor: '#5A2A3C' }}>
-            <T weight="800" color="#F28DB2">A curse has sealed your {h.plateaus.map((l) => l.name).join(', ')}</T>
-            <T size={13} color="#C9B5C0">No progress in 3+ weeks. Side quests are unlocked. Tap to choose one.</T>
+          <Card style={{ backgroundColor: C.panel, borderWidth: 1, borderColor: C.danger }}>
+            <T weight="800" color={C.danger}>Your {h.plateaus.map((l) => l.name).join(', ')} {h.plateaus.length > 1 ? 'are' : 'is'} {W.cursed}</T>
+            <T size={13} color={C.muted}>No progress in 3+ weeks. Side quests are unlocked. Tap to choose one.</T>
           </Card>
         </Pressable>
       )}
@@ -70,7 +71,7 @@ export default function Hero() {
       <Pressable accessibilityRole="button" onPress={() => router.push('/quests')}>
         <Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <T weight="800">Weekly Boss</T>
+            <T weight="800">{W.boss}</T>
             <T size={13} weight="800" color={boss.defeated ? C.teal : C.muted}>{boss.defeated ? 'DEFEATED' : `${Math.round(boss.damage * 100)}%`}</T>
           </View>
           <Bar pct={boss.damage} color={C.danger} height={8} />
@@ -106,7 +107,7 @@ export default function Hero() {
       </View>
 
       <Button title={active ? 'Resume workout' : 'Start workout'} onPress={() => router.push('/log')} />
-      {!h.trainedToday && <Button title="Log a recovery day (+15 Renown)" kind="ghost" onPress={logRecovery} />}
+      {!h.trainedToday && <Button title={`Log a recovery day (+15 ${W.currency})`} kind="ghost" onPress={logRecovery} />}
     </Screen>
   );
 }

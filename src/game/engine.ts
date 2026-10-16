@@ -262,24 +262,24 @@ export function strengthSkills(sessions: Session[], bodyweight: number, unit: 'k
       id: 'initiate',
       name: 'Initiate of Iron',
       requirement: 'Log 10 workouts',
-      perk: '+5% STR Renown',
+      perk: '+5% STR rewards',
       progress: Math.min(1, workouts / 10),
     },
     (() => {
       const l = lift('bench-press', 1);
-      return { id: 'bench', name: 'Shield Wall', requirement: `Bench press ${w(l.target)} (1× BW)`, perk: '+5% STR Renown', progress: l.progress };
+      return { id: 'bench', name: 'Shield Wall', requirement: `Bench press ${w(l.target)} (1× BW)`, perk: '+5% STR rewards', progress: l.progress };
     })(),
     (() => {
       const l = lift('back-squat', 1.25);
-      return { id: 'squat', name: 'Pillar of Stone', requirement: `Back squat ${w(l.target)} (1.25× BW)`, perk: '+5% STR Renown', progress: l.progress };
+      return { id: 'squat', name: 'Pillar of Stone', requirement: `Back squat ${w(l.target)} (1.25× BW)`, perk: '+5% STR rewards', progress: l.progress };
     })(),
     (() => {
       const l = lift('deadlift', 1.5);
-      return { id: 'titan', name: "Titan's Back", requirement: `Deadlift ${w(l.target)} (1.5× BW)`, perk: '+5% STR Renown', progress: l.progress };
+      return { id: 'titan', name: "Titan's Back", requirement: `Deadlift ${w(l.target)} (1.5× BW)`, perk: '+5% STR rewards', progress: l.progress };
     })(),
     (() => {
       const l = lift('deadlift', 2);
-      return { id: 'earthshaker', name: 'Earthshaker', requirement: `Deadlift ${w(l.target)} (2× BW)`, perk: '+10% STR Renown', progress: l.progress };
+      return { id: 'earthshaker', name: 'Earthshaker', requirement: `Deadlift ${w(l.target)} (2× BW)`, perk: '+10% STR rewards', progress: l.progress };
     })(),
   ];
   return rows.map((r) => ({ ...r, unlocked: r.progress >= 1 }));

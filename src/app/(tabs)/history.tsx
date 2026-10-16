@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { findExercise } from '../../game/exercises';
 import { dayKey, fromKg } from '../../game/engine';
+import { W } from '../../theme';
 import { useGame } from '../../store';
 import { useNow } from '../../useNow';
 import { Button, C, Card, Label, Screen, T, Title } from '../../ui';
@@ -48,7 +49,7 @@ export default function History() {
             <T weight="800">
               {s.kind === 'recovery' ? 'Recovery day' : 'Workout'} · {dayKey(s.date)}
             </T>
-            <T weight="800" color={C.gold}>+{s.xp} Renown</T>
+            <T weight="800" color={C.gold}>+{s.xp} {W.currency}</T>
           </View>
           {s.entries.map((e, i) => {
             const ex = findExercise(e.exerciseId, custom);

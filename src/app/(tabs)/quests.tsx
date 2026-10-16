@@ -5,6 +5,7 @@ import { liftDef } from '../../game/performance';
 import { STICKING_POINTS, questById, recommendQuests } from '../../game/sidequests';
 import type { LiftId } from '../../game/types';
 import { BOSS_CARDIO_MIN, BOSS_STRENGTH_DAYS } from '../../game/weekly';
+import { W } from '../../theme';
 import { SIDE_QUEST_TRY, SIDE_QUEST_WIN, useGame } from '../../store';
 import { Bar, Button, C, Card, Chip, Label, Screen, T, Title } from '../../ui';
 import { useHero } from '../../useHero';
@@ -28,8 +29,8 @@ function PlateauPicker({ lift }: { lift: LiftId }) {
   const recs = recommendQuests(sessions, lift, sticking, history, custom).slice(0, 3);
 
   return (
-    <Card style={{ borderWidth: 1, borderColor: '#5A2A3C' }}>
-      <T weight="800" color="#F28DB2">{liftDef(lift).name} is cursed</T>
+    <Card style={{ borderWidth: 1, borderColor: C.danger }}>
+      <T weight="800" color={C.danger}>{liftDef(lift).name} is {W.cursed}</T>
       <T size={13} color={C.muted}>No progress in 3+ weeks. Pick a side quest to break it.</T>
       {options && (
         <>
@@ -76,14 +77,14 @@ export default function Quests() {
 
   return (
     <Screen>
-      <Title>Quest Board</Title>
+      <Title>{W.questBoard}</Title>
 
-      <Card style={{ backgroundColor: '#2A1620', borderWidth: 1, borderColor: '#5A2A3C' }}>
-        <T size={12} weight="800" color="#F28DB2" style={{ letterSpacing: 1.5 }}>WEEKLY BOSS · RESETS MONDAY</T>
-        <T size={22} weight="800">The Sedentary Wraith</T>
-        <T size={13} color="#C9B5C0">The health baseline: {BOSS_CARDIO_MIN} min of cardio and {BOSS_STRENGTH_DAYS} strength days (4+ hard sets each).</T>
+      <Card style={{ backgroundColor: C.panel, borderWidth: 1, borderColor: C.danger }}>
+        <T size={12} weight="800" color={C.danger} style={{ letterSpacing: 1.5 }}>{W.bossTag} · RESETS MONDAY</T>
+        <T size={22} weight="800">{W.boss}</T>
+        <T size={13} color={C.muted}>The health baseline: {BOSS_CARDIO_MIN} min of cardio and {BOSS_STRENGTH_DAYS} strength days (4+ hard sets each).</T>
         <Bar pct={boss.damage} color={C.danger} height={12} />
-        <T size={13} color="#C9B5C0">
+        <T size={13} color={C.muted}>
           {boss.defeated ? 'Defeated! Your weekly streak grows.' : `Cardio ${boss.cardioMin}/${BOSS_CARDIO_MIN} min · Strength days ${boss.strengthDays}/${BOSS_STRENGTH_DAYS}`}
         </T>
       </Card>
@@ -112,11 +113,11 @@ export default function Quests() {
             <>
               <T size={13}>
                 {progress.improved
-                  ? `Your ${liftDef(active.lift).name} improved since you started. The curse is broken!`
-                  : `Boss check: log a hard top set of ${liftDef(active.lift).name} and beat your old best to break the curse.`}
+                  ? `Your ${liftDef(active.lift).name} improved since you started. The ${W.curse} is broken!`
+                  : `Boss check: log a hard top set of ${liftDef(active.lift).name} and beat your old best to break the ${W.curse}.`}
               </T>
               <Button
-                title={progress.improved ? `Claim +${SIDE_QUEST_WIN} Renown` : `Finish quest (+${SIDE_QUEST_TRY} Renown)`}
+                title={progress.improved ? `Claim +${SIDE_QUEST_WIN} ${W.currency}` : `Finish quest (+${SIDE_QUEST_TRY} ${W.currency})`}
                 onPress={() => {
                   const r = finishSideQuest(active.lift);
                   if (r) setOutcome(r.success ? `Curse broken! New title: ${r.title}` : 'Quest finished. The game will suggest a different remedy next time.');
@@ -148,7 +149,7 @@ export default function Quests() {
           <Card key={q.id}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
               <T weight="600" style={{ flex: 1 }}>{q.title}</T>
-              <T weight="800" color={C.gold}>+{q.xp} Renown</T>
+              <T weight="800" color={C.gold}>+{q.xp} {W.currency}</T>
             </View>
             <Bar pct={q.progress / q.target} color={color} height={8} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

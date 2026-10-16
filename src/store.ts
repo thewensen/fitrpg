@@ -5,6 +5,7 @@ import { RECOVERY_XP, scoreSession, skillBonus, strengthSkills, type SessionResu
 import { liftValue } from './game/performance';
 import { completedEntries, routineToEntries } from './game/routines';
 import { questById, questProgress } from './game/sidequests';
+import type { ThemeId } from './theme';
 import type { ActiveSideQuest, Entry, Exercise, LiftId, Profile, Quest, Routine, RoutineItem, Session, SetLog, SideQuestRecord } from './game/types';
 
 export const SIDE_QUEST_WIN = 150;
@@ -31,6 +32,7 @@ interface State {
   routines: Routine[];
   /** Rest seconds the lifter chose per exercise, overriding the defaults. */
   restOverrides: Record<string, number>;
+  theme: ThemeId;
 
   setProfile: (p: Profile) => void;
   startWorkout: () => void;
@@ -54,6 +56,7 @@ interface State {
   deleteRoutine: (id: string) => void;
   startRoutine: (id: string) => void;
   setRest: (exerciseId: string, seconds: number) => void;
+  setTheme: (t: ThemeId) => void;
   resetAll: () => void;
 }
 
@@ -76,6 +79,7 @@ export const useGame = create<State>()(
       titles: [],
       routines: [],
       restOverrides: {},
+      theme: 'fantasy',
 
       setProfile: (profile) => set({ profile }),
       startWorkout: () => set((s) => (s.active ? {} : { active: { startedAt: new Date().toISOString(), entries: [] } })),
@@ -187,6 +191,7 @@ export const useGame = create<State>()(
           if (!r || s.active) return {};
           return { active: { startedAt: new Date().toISOString(), entries: routineToEntries(r, s.sessions), routineName: r.name } };
         }),
+      setTheme: (theme) => set({ theme }),
       setRest: (exerciseId, seconds) => set((s) => ({ restOverrides: { ...s.restOverrides, [exerciseId]: seconds } })),
 
       abandonSideQuest: (lift) => set((s) => ({ sideQuests: s.sideQuests.filter((q) => q.lift !== lift) })),

@@ -6,6 +6,7 @@ import { fromKg, toKg, type SessionResult } from '../../game/engine';
 import { computePower, effectiveE1rm, liftValue } from '../../game/performance';
 import { REST_STEP, STARTER_ROUTINES, clampRest, entriesToItems, lastSets, restSeconds } from '../../game/routines';
 import type { Exercise, LiftId, Rir, SetLog, Unit } from '../../game/types';
+import { W } from '../../theme';
 import { useGame } from '../../store';
 import { Button, C, Card, Label, Screen, T, Title, input } from '../../ui';
 
@@ -57,7 +58,7 @@ function SetRow({ ex, set, index, unit, best, onChange, onRemove, onComplete }: 
   const lifting = ex.kind === 'strength' || ex.kind === 'bodyweight';
   const bigJump = ex.kind === 'strength' && best > 0 && effectiveE1rm(set) > best * 1.1;
   return (
-    <View style={{ gap: 6, padding: 6, marginHorizontal: -6, borderRadius: 12, backgroundColor: set.done ? '#16302B' : 'transparent' }}>
+    <View style={{ gap: 6, padding: 6, marginHorizontal: -6, borderRadius: 12, backgroundColor: set.done ? C.goldDark : 'transparent' }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Pressable
         accessibilityRole="button"
@@ -208,8 +209,8 @@ export default function Log() {
   if (!g.active)
     return (
       <Screen>
-        <Title>Enter the dungeon</Title>
-        <T color={C.muted}>Start a workout, add exercises, and log each set. Rate how many reps you had left on each set. Hard sets earn Renown; beating your best raises your level.</T>
+        <Title>{W.startTitle}</Title>
+        <T color={C.muted}>Start a workout, add exercises, and log each set. Rate how many reps you had left on each set. Hard sets earn {W.currency}; beating your best raises your level.</T>
         <Button title="Start empty workout" kind="ghost" onPress={g.startWorkout} />
         <RoutineList onStarted={() => rest.stop()} />
         <ResultModal result={result} onClose={() => setResult(null)} />
@@ -343,7 +344,7 @@ function ResultModal({ result, onClose }: { result: Outcome | null; onClose: () 
       <View style={{ flex: 1, backgroundColor: '#000C', justifyContent: 'flex-end' }}>
         <View style={{ backgroundColor: C.panel, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, gap: 12 }}>
           <Label>QUEST COMPLETE</Label>
-          <T size={40} weight="800" color={C.gold}>+{result?.xp ?? 0} Renown</T>
+          <T size={40} weight="800" color={C.gold}>+{result?.xp ?? 0} {W.currency}</T>
           {result && result.prs.length > 0 && (
             <View style={{ backgroundColor: C.goldDark, borderColor: C.gold, borderWidth: 2, borderRadius: 16, padding: 14, gap: 4 }}>
               <T size={24} weight="800" color={C.gold}>NEW RECORD!</T>
@@ -355,7 +356,7 @@ function ResultModal({ result, onClose }: { result: Outcome | null; onClose: () 
               ? result.powerGain >= 1
                 ? `+${result.powerGain.toFixed(1)} levels. You got stronger.`
                 : `+${Math.round(result.powerGain * 100)}% of a level. You got stronger.`
-              : 'No level change this time. Renown still counts toward loot.'}
+              : `No level change this time. ${W.currency} still counts toward loot.`}
           </T>
           <Button title="Collect" onPress={onClose} />
         </View>

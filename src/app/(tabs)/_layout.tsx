@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router/tabs';
 import { Modal, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { W } from '../../theme';
 import { useGame } from '../../store';
 import { Button, C, T } from '../../ui';
 import { useHero } from '../../useHero';
@@ -54,7 +55,7 @@ export default function TabsLayout() {
       <Modal visible={level > seenLevel} transparent animationType="fade" onRequestClose={() => setSeenLevel(level)}>
         <View style={{ flex: 1, backgroundColor: '#000C', alignItems: 'center', justifyContent: 'center', padding: 32 }}>
           <View style={{ backgroundColor: C.panel, borderRadius: 24, padding: 28, gap: 12, alignItems: 'center', borderWidth: 2, borderColor: C.gold, alignSelf: 'stretch' }}>
-            <T weight="800" color={C.gold} style={{ letterSpacing: 2 }}>LEVEL UP!</T>
+            <T weight="800" color={C.gold} style={{ letterSpacing: 2 }}>{W.levelUp}</T>
             <T size={56} weight="800">{level}</T>
             <T color={C.muted} style={{ textAlign: 'center' }}>You got measurably stronger or fitter. That’s real progress, not grinding.</T>
             <Button title="Onward" onPress={() => setSeenLevel(level)} style={{ alignSelf: 'stretch' }} />

@@ -1,4 +1,5 @@
 import { CLASSES, findExercise } from './exercises';
+import { effectiveE1rm } from './performance';
 import type { Entry, Exercise, HeroClass, Profile, Quest, Session, SetLog, Skill, Stat } from './types';
 
 // ---------- Dates ----------
@@ -8,26 +9,6 @@ export function dayKey(d: Date | string): string {
   const m = String(x.getMonth() + 1).padStart(2, '0');
   const day = String(x.getDate()).padStart(2, '0');
   return `${x.getFullYear()}-${m}-${day}`;
-}
-
-function addDays(key: string, n: number): string {
-  const [y, m, d] = key.split('-').map(Number);
-  return dayKey(new Date(y, m - 1, d + n));
-}
-
-// ---------- Levels ----------
-
-/** Total XP needed to reach `level` (level 1 = 0 XP). Early levels are quick, later ones slow down. */
-export function xpForLevel(level: number): number {
-  return Math.round(100 * Math.pow(level - 1, 1.6));
-}
-
-export function levelInfo(totalXp: number) {
-  let level = 1;
-  while (xpForLevel(level + 1) <= totalXp) level++;
-  const floor = xpForLevel(level);
-  const next = xpForLevel(level + 1);
-  return { level, intoLevel: totalXp - floor, levelSpan: next - floor, toNext: next - totalXp };
 }
 
 // ---------- Strength helpers ----------
@@ -57,23 +38,32 @@ export function bestWeight(sessions: Session[], exerciseId: string): number {
   return best;
 }
 
-// ---------- XP ----------
+// ---------- Renown (effort currency) ----------
+// Renown rewards consistent hard work. It buys loot and cosmetics but never raises your level:
+// level comes only from real performance (see performance.ts).
 
-export const PR_MULTIPLIER = 2;
 const CLASS_BONUS = 1.2;
 const PALADIN_BONUS = 1.08;
+export const PR_BONUS = 25;
 
-export function baseSetXp(ex: Exercise, set: SetLog): number {
-  const warm = set.warmup ? 0.25 : 1;
+/** Hard sets for one muscle in a session: full value for the first 6, then diminishing returns. */
+export function setValueMultiplier(hardSetsSoFar: number): number {
+  if (hardSetsSoFar < 6) return 1;
+  if (hardSetsSoFar < 10) return 0.5;
+  return 0.25;
+}
+
+export function baseSetRenown(ex: Exercise, set: SetLog): number {
   switch (ex.kind) {
     case 'strength':
-      return Math.round((5 + (set.reps ?? 0) * (2 + (set.weight ?? 0) / 25)) * warm);
     case 'bodyweight':
-      return Math.round((5 + (set.reps ?? 0) * 2) * warm);
+      if ((set.reps ?? 0) <= 0) return 0;
+      if (set.warmup) return 1;
+      return set.rir === 4 ? 3 : 10;
     case 'cardio':
-      return Math.round(((set.minutes ?? 0) * 6 + (set.km ?? 0) * 10) * warm);
+      return Math.round((set.minutes ?? 0) * 0.6);
     case 'mobility':
-      return Math.round((set.minutes ?? 0) * 5 * warm);
+      return Math.round((set.minutes ?? 0) * 0.4);
   }
 }
 
@@ -82,91 +72,84 @@ export function classMultiplier(cls: HeroClass, stat: Stat): number {
   return CLASSES[cls].stats.includes(stat) ? CLASS_BONUS : 1;
 }
 
-export function streakMultiplier(streak: number): number {
-  return 1 + Math.min(streak, 10) * 0.02;
-}
-
 export interface SessionResult {
   xp: number;
   statXp: Partial<Record<Stat, number>>;
   prs: string[];
-  /** Per entry, per set: XP and whether it was a PR crit. */
+  /** Per entry, per set: Renown and whether it set a personal record. */
   breakdown: { xp: number; crit: boolean }[][];
 }
 
+/** Best performance for an exercise in its own terms: estimated 1RM for weights, reps for bodyweight. */
+function setPerformance(ex: Exercise, set: SetLog): number {
+  if (set.warmup) return 0;
+  if (ex.kind === 'strength') return effectiveE1rm(set);
+  if (ex.kind === 'bodyweight') return set.rir === 4 ? 0 : set.reps ?? 0;
+  return 0;
+}
+
+function bestPerformance(history: Session[], ex: Exercise): number {
+  let best = 0;
+  for (const s of history)
+    for (const en of s.entries) if (en.exerciseId === ex.id) for (const set of en.sets) best = Math.max(best, setPerformance(ex, set));
+  return best;
+}
+
 /**
- * Score a finished workout against prior history.
- * A PR only counts when the exercise has been logged before (no free crits on day one)
- * and only once per exercise per session, so it can't be farmed by splitting sets.
+ * Score a finished workout. Hard sets (0–3 reps in reserve) earn full Renown, with diminishing
+ * returns past 6 sets per muscle in a session, so junk volume doesn't pay. A personal record
+ * (any rep count, any weight) adds a bonus once per exercise, and never on the first-ever log.
  */
 export function scoreSession(
   entries: Entry[],
   history: Session[],
   profile: Profile,
-  streak: number,
   skillBonus: number,
   custom: Exercise[] = [],
 ): SessionResult {
   const statXp: Partial<Record<Stat, number>> = {};
   const prs: string[] = [];
+  const perMuscle = new Map<string, number>();
   let xp = 0;
-  const streakMul = streakMultiplier(streak);
 
   const breakdown = entries.map((en) => {
     const ex = findExercise(en.exerciseId, custom);
     if (!ex) return en.sets.map(() => ({ xp: 0, crit: false }));
-    const prior = ex.kind === 'strength' ? bestE1rm(history, ex.id) : 0;
-    let critUsed = false;
+    const prior = bestPerformance(history, ex);
     let sessionBest = prior;
+    let prDone = false;
     return en.sets.map((set) => {
-      let setXp = baseSetXp(ex, set) * classMultiplier(profile.heroClass, ex.stat) * streakMul;
-      if (ex.stat === 'STR') setXp *= 1 + skillBonus;
+      let value = baseSetRenown(ex, set);
+      const hard = (ex.kind === 'strength' || ex.kind === 'bodyweight') && !set.warmup && set.rir !== 4 && (set.reps ?? 0) > 0;
+      if (hard) {
+        const n = perMuscle.get(ex.muscle) ?? 0;
+        value *= setValueMultiplier(n);
+        perMuscle.set(ex.muscle, n + 1);
+      }
+      value *= classMultiplier(profile.heroClass, ex.stat);
+      if (ex.stat === 'STR') value *= 1 + skillBonus;
+      const perf = setPerformance(ex, set);
       let crit = false;
-      const est = set.warmup ? 0 : e1rm(set.weight ?? 0, set.reps ?? 0);
-      if (ex.kind === 'strength' && prior > 0 && est > sessionBest && !critUsed) {
+      if (prior > 0 && perf > sessionBest && !prDone) {
         crit = true;
-        critUsed = true;
-        setXp *= PR_MULTIPLIER;
+        prDone = true;
+        value += PR_BONUS;
         prs.push(ex.id);
       }
-      sessionBest = Math.max(sessionBest, est);
-      const rounded = Math.round(setXp);
+      sessionBest = Math.max(sessionBest, perf);
+      const rounded = Math.round(value);
       xp += rounded;
       statXp[ex.stat] = (statXp[ex.stat] ?? 0) + rounded;
       return { xp: rounded, crit };
     });
   });
 
-  // Showing up builds Willpower.
-  if (xp > 0) statXp.WIL = (statXp.WIL ?? 0) + 20 + Math.min(streak, 30) * 2;
+  if (xp > 0) statXp.WIL = (statXp.WIL ?? 0) + 10;
   return { xp, statXp, prs, breakdown };
 }
 
-export const RECOVERY_XP = 30;
+export const RECOVERY_XP = 15;
 
-// ---------- Stats ----------
-
-export function statValues(sessions: Session[]): Record<Stat, number> {
-  const totals: Record<Stat, number> = { STR: 0, END: 0, AGI: 0, DEX: 0, VIT: 0, WIL: 0 };
-  for (const s of sessions) for (const k of Object.keys(s.statXp) as Stat[]) totals[k] += s.statXp[k] ?? 0;
-  const out = { ...totals };
-  for (const k of Object.keys(out) as Stat[]) out[k] = 5 + Math.floor(Math.sqrt(totals[k] / 10));
-  return out;
-}
-
-// ---------- Streaks ----------
-
-/** Consecutive active days ending today (or yesterday, so the streak survives until tonight). */
-export function currentStreak(sessions: Session[], today = dayKey(new Date())): number {
-  const days = new Set(sessions.map((s) => dayKey(s.date)));
-  let cursor = days.has(today) ? today : addDays(today, -1);
-  let n = 0;
-  while (days.has(cursor)) {
-    n++;
-    cursor = addDays(cursor, -1);
-  }
-  return n;
-}
 
 // ---------- Daily quests ----------
 
@@ -240,9 +223,9 @@ const QUESTS: QuestTemplate[] = [
   },
 ];
 
-/** Three deterministic quests per day, scaled to the hero's level. */
+/** Three deterministic quests per day, scaled gently to the hero's level. Rewards are Renown. */
 export function dailyQuests(day: string, level: number, todays: Session[], custom: Exercise[] = []): Quest[] {
-  const scale = 1 + (level - 1) * 0.08;
+  const scale = 1 + (level - 1) * 0.02;
   const pool = [...QUESTS];
   const picked: QuestTemplate[] = [];
   let seed = hash(day);
@@ -258,7 +241,7 @@ export function dailyQuests(day: string, level: number, todays: Session[], custo
       title: q.title(target),
       target,
       progress: Math.min(target, q.measure(todays, custom)),
-      xp: Math.round(25 + 5 * level),
+      xp: Math.round(20 + level * 0.5),
       stat: q.stat,
     };
   });
@@ -279,24 +262,24 @@ export function strengthSkills(sessions: Session[], bodyweight: number, unit: 'k
       id: 'initiate',
       name: 'Initiate of Iron',
       requirement: 'Log 10 workouts',
-      perk: '+5% STR XP',
+      perk: '+5% STR Renown',
       progress: Math.min(1, workouts / 10),
     },
     (() => {
       const l = lift('bench-press', 1);
-      return { id: 'bench', name: 'Shield Wall', requirement: `Bench press ${w(l.target)} (1× BW)`, perk: '+5% STR XP', progress: l.progress };
+      return { id: 'bench', name: 'Shield Wall', requirement: `Bench press ${w(l.target)} (1× BW)`, perk: '+5% STR Renown', progress: l.progress };
     })(),
     (() => {
       const l = lift('back-squat', 1.25);
-      return { id: 'squat', name: 'Pillar of Stone', requirement: `Back squat ${w(l.target)} (1.25× BW)`, perk: '+5% STR XP', progress: l.progress };
+      return { id: 'squat', name: 'Pillar of Stone', requirement: `Back squat ${w(l.target)} (1.25× BW)`, perk: '+5% STR Renown', progress: l.progress };
     })(),
     (() => {
       const l = lift('deadlift', 1.5);
-      return { id: 'titan', name: "Titan's Back", requirement: `Deadlift ${w(l.target)} (1.5× BW)`, perk: '+5% STR XP', progress: l.progress };
+      return { id: 'titan', name: "Titan's Back", requirement: `Deadlift ${w(l.target)} (1.5× BW)`, perk: '+5% STR Renown', progress: l.progress };
     })(),
     (() => {
       const l = lift('deadlift', 2);
-      return { id: 'earthshaker', name: 'Earthshaker', requirement: `Deadlift ${w(l.target)} (2× BW)`, perk: '+10% STR XP', progress: l.progress };
+      return { id: 'earthshaker', name: 'Earthshaker', requirement: `Deadlift ${w(l.target)} (2× BW)`, perk: '+10% STR Renown', progress: l.progress };
     })(),
   ];
   return rows.map((r) => ({ ...r, unlocked: r.progress >= 1 }));

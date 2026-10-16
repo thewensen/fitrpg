@@ -1,16 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import {
-  RECOVERY_XP,
-  currentStreak,
-  dayKey,
-  scoreSession,
-  skillBonus,
-  strengthSkills,
-  type SessionResult,
-} from './game/engine';
-import type { Entry, Exercise, Profile, Quest, Session, SetLog } from './game/types';
+import { RECOVERY_XP, scoreSession, skillBonus, strengthSkills, type SessionResult } from './game/engine';
+import { liftValue } from './game/performance';
+import { questById, questProgress } from './game/sidequests';
+import type { ActiveSideQuest, Entry, Exercise, LiftId, Profile, Quest, Session, SetLog, SideQuestRecord } from './game/types';
+
+export const SIDE_QUEST_WIN = 150;
+export const SIDE_QUEST_TRY = 40;
 
 interface ActiveWorkout {
   startedAt: string;
@@ -26,6 +23,9 @@ interface State {
   active: ActiveWorkout | null;
   /** Highest level the player has already seen the level-up screen for. */
   seenLevel: number;
+  sideQuests: ActiveSideQuest[];
+  questHistory: SideQuestRecord[];
+  titles: string[];
 
   setProfile: (p: Profile) => void;
   startWorkout: () => void;
@@ -41,6 +41,10 @@ interface State {
   deleteSession: (id: string) => void;
   addCustomExercise: (e: Omit<Exercise, 'id' | 'custom'>) => string;
   setSeenLevel: (n: number) => void;
+  startSideQuest: (lift: LiftId, questId: string) => void;
+  /** Ends a completed quest: records whether the main lift improved and pays out Renown. */
+  finishSideQuest: (lift: LiftId) => { success: boolean; title?: string } | null;
+  abandonSideQuest: (lift: LiftId) => void;
   resetAll: () => void;
 }
 
@@ -58,6 +62,9 @@ export const useGame = create<State>()(
       questClaims: {},
       active: null,
       seenLevel: 1,
+      sideQuests: [],
+      questHistory: [],
+      titles: [],
 
       setProfile: (profile) => set({ profile }),
       startWorkout: () => set((s) => (s.active ? {} : { active: { startedAt: new Date().toISOString(), entries: [] } })),
@@ -88,12 +95,8 @@ export const useGame = create<State>()(
           set({ active: null });
           return null;
         }
-        const today = dayKey(new Date());
-        const trainedToday = sessions.some((s) => dayKey(s.date) === today);
-        // A first session today extends the streak by one.
-        const streak = currentStreak(sessions) + (trainedToday ? 0 : 1);
         const bonus = skillBonus(strengthSkills(sessions, profile.bodyweight));
-        const result = scoreSession(entries, sessions, profile, streak, bonus, customExercises);
+        const result = scoreSession(entries, sessions, profile, bonus, customExercises);
         const session: Session = {
           id: uid(),
           date: new Date().toISOString(),
@@ -117,7 +120,7 @@ export const useGame = create<State>()(
               kind: 'recovery',
               entries: [],
               xp: RECOVERY_XP,
-              statXp: { VIT: RECOVERY_XP, WIL: 10 },
+              statXp: { VIT: RECOVERY_XP },
               prs: [],
             },
           ],
@@ -136,13 +139,62 @@ export const useGame = create<State>()(
         return id;
       },
       setSeenLevel: (seenLevel) => set({ seenLevel }),
+
+      startSideQuest: (lift, questId) =>
+        set((s) =>
+          s.sideQuests.some((q) => q.lift === lift)
+            ? {}
+            : {
+                sideQuests: [
+                  ...s.sideQuests,
+                  { lift, questId, startedAt: new Date().toISOString(), baseline: liftValue(s.sessions, lift) },
+                ],
+              },
+        ),
+      finishSideQuest: (lift) => {
+        const { sideQuests, sessions, questHistory, questClaims, titles } = get();
+        const active = sideQuests.find((q) => q.lift === lift);
+        const def = active && questById(active.questId);
+        if (!active || !def) return null;
+        const p = questProgress(active, sessions);
+        if (!p.complete) return null;
+        const success = p.improved;
+        const title = success ? `Breaker of ${def.title}` : undefined;
+        const now = new Date().toISOString();
+        set({
+          sideQuests: sideQuests.filter((q) => q !== active),
+          questHistory: [...questHistory, { lift, questId: def.id, finishedAt: now, success }],
+          questClaims: { ...questClaims, [`side:${def.id}:${now}`]: success ? SIDE_QUEST_WIN : SIDE_QUEST_TRY },
+          titles: title && !titles.includes(title) ? [...titles, title] : titles,
+        });
+        return { success, title };
+      },
+      abandonSideQuest: (lift) => set((s) => ({ sideQuests: s.sideQuests.filter((q) => q.lift !== lift) })),
+
       resetAll: () =>
-        set({ profile: null, sessions: [], customExercises: [], questClaims: {}, active: null, seenLevel: 1 }),
+        set({
+          profile: null,
+          sessions: [],
+          customExercises: [],
+          questClaims: {},
+          active: null,
+          seenLevel: 1,
+          sideQuests: [],
+          questHistory: [],
+          titles: [],
+        }),
     }),
-    { name: 'fitrpg', storage: createJSONStorage(() => AsyncStorage), version: 1 },
+    {
+      name: 'fitrpg',
+      storage: createJSONStorage(() => AsyncStorage),
+      version: 2,
+      // v1 saves predate side quests; level is now performance-based, so re-show the level-up from scratch.
+      migrate: (old) => ({ sideQuests: [], questHistory: [], titles: [], ...(old as object), seenLevel: 1 }) as unknown as State,
+    },
   ),
 );
 
+/** Renown: the effort currency. Spent on loot later; never affects level. */
 export function totalXp(s: Pick<State, 'sessions' | 'questClaims'>): number {
   return s.sessions.reduce((n, x) => n + x.xp, 0) + Object.values(s.questClaims).reduce((n, x) => n + x, 0);
 }

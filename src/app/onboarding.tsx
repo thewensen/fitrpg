@@ -59,7 +59,7 @@ export default function Onboarding() {
   return (
     <Screen>
       <Title>Choose your class</Title>
-      <T color={C.muted}>Your class earns bonus XP for its favourite training. You can still do anything.</T>
+      <T color={C.muted}>Your class decides what your level measures, and earns bonus Renown for its favourite training. You can still do anything.</T>
       {(Object.keys(CLASSES) as HeroClass[]).map((k) => (
         <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: heroClass === k }} onPress={() => setHeroClass(k)}>
           <Card style={{ borderWidth: 2, borderColor: heroClass === k ? C.gold : 'transparent' }}>

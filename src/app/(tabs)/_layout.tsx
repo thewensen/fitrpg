@@ -56,7 +56,7 @@ export default function TabsLayout() {
           <View style={{ backgroundColor: C.panel, borderRadius: 24, padding: 28, gap: 12, alignItems: 'center', borderWidth: 2, borderColor: C.gold, alignSelf: 'stretch' }}>
             <T weight="800" color={C.gold} style={{ letterSpacing: 2 }}>LEVEL UP!</T>
             <T size={56} weight="800">{level}</T>
-            <T color={C.muted} style={{ textAlign: 'center' }}>Your daily quests just got a little harder, and their rewards bigger.</T>
+            <T color={C.muted} style={{ textAlign: 'center' }}>You got measurably stronger or fitter. That’s real progress, not grinding.</T>
             <Button title="Onward" onPress={() => setSeenLevel(level)} style={{ alignSelf: 'stretch' }} />
           </View>
         </View>

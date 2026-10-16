@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { fromKg } from '../../game/engine';
 import { CLASSES, STATS } from '../../game/exercises';
+import { liftDef } from '../../game/performance';
 import { useGame } from '../../store';
 import { Bar, Button, C, Card, Label, Screen, T } from '../../ui';
 import { useHero } from '../../useHero';
@@ -10,24 +12,86 @@ export default function Hero() {
   const logRecovery = useGame((s) => s.logRecovery);
   const active = useGame((s) => s.active);
   if (!h.profile) return null;
-  const openQuests = h.quests.filter((q) => !q.claimed).length;
+  const unit = h.profile.unit;
+  const fmt = (id: Parameters<typeof liftDef>[0], v: number) => {
+    const def = liftDef(id);
+    if (def.category === 'strength') return `${Math.round(fromKg(v, unit))} ${unit} est. max`;
+    if (def.category === 'endurance') return `${v.toFixed(1)} km/h`;
+    return `${Math.round(v)} reps`;
+  };
+  const measured = h.power.lifts.filter((l) => l.value > 0);
+  const boss = h.weekly.thisWeek;
 
   return (
     <Screen>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <T size={22} weight="800" color={C.gold}>FitRPG</T>
         <View style={{ backgroundColor: '#2A1E14', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}>
-          <T size={14} weight="800" color="#FFB25B">{h.streak}-day streak</T>
+          <T size={14} weight="800" color="#FFB25B">
+            {h.weekly.streak}-week streak{h.weekly.shields > 0 ? ` · ${h.weekly.shields} shield${h.weekly.shields > 1 ? 's' : ''}` : ''}
+          </T>
         </View>
       </View>
 
       <Card>
         <T size={12} weight="800" color={C.muted} style={{ letterSpacing: 1 }}>
           {CLASSES[h.profile.heroClass].name.toUpperCase()} · {h.profile.name}
+          {h.titles.length ? ` · ${h.titles[h.titles.length - 1]}` : ''}
         </T>
         <T size={32} weight="800">Level {h.level}</T>
-        <Bar pct={h.intoLevel / h.levelSpan} />
-        <T size={13} color={C.muted}>{h.intoLevel} / {h.levelSpan} XP · {h.toNext} to next level</T>
+        <Bar pct={h.progress} />
+        <T size={13} color={C.muted}>
+          {measured.length === 0
+            ? 'Log a main lift, pull-ups, push-ups or a run of 1 km+ to set your level.'
+            : `${Math.round(h.progress * 100)}% to level ${h.level + 1}. Your level is your best performance and never drops.`}
+        </T>
+        <View style={{ flexDirection: 'row', gap: 16 }}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <T size={12} weight="800" color={C.muted}>FORM (LAST 6 WEEKS)</T>
+            <Bar pct={h.form} color="#7BD389" height={6} />
+            <T size={12} color={C.muted}>{Math.round(h.form * 100)}% of your peak</T>
+          </View>
+          <View style={{ gap: 4 }}>
+            <T size={12} weight="800" color={C.muted}>RENOWN</T>
+            <T size={20} weight="800" color={C.gold}>{h.renown}</T>
+          </View>
+        </View>
+      </Card>
+
+      {h.plateaus.length > 0 && (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/quests')}>
+          <Card style={{ backgroundColor: '#2A1620', borderWidth: 1, borderColor: '#5A2A3C' }}>
+            <T weight="800" color="#F28DB2">A curse has sealed your {h.plateaus.map((l) => l.name).join(', ')}</T>
+            <T size={13} color="#C9B5C0">No progress in 3+ weeks. Side quests are unlocked. Tap to choose one.</T>
+          </Card>
+        </Pressable>
+      )}
+
+      <Pressable accessibilityRole="button" onPress={() => router.push('/quests')}>
+        <Card>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <T weight="800">Weekly Boss</T>
+            <T size={13} weight="800" color={boss.defeated ? C.teal : C.muted}>{boss.defeated ? 'DEFEATED' : `${Math.round(boss.damage * 100)}%`}</T>
+          </View>
+          <Bar pct={boss.damage} color={C.danger} height={8} />
+          <T size={12} color={C.muted}>Cardio {boss.cardioMin}/150 min · Strength days {boss.strengthDays}/2</T>
+        </Card>
+      </Pressable>
+
+      <Label>LIFTS & STANDARDS</Label>
+      <Card style={{ gap: 12 }}>
+        {h.power.lifts.map((l) => (
+          <Pressable key={l.id} accessibilityRole="link" onPress={() => router.push(`/progress/${l.id}`)} style={{ gap: 4, minHeight: 44 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <T weight="600">{l.name}</T>
+              <T size={13} color={l.value > 0 ? C.text : C.muted}>{l.value > 0 ? `${fmt(l.id, l.value)} · ${l.tier}` : 'Not measured'}</T>
+            </View>
+            <Bar pct={(l.score % 20) / 20 || (l.score >= 120 ? 1 : 0)} color="#FF8A65" height={6} />
+            {l.value > 0 && l.nextTarget !== null && (
+              <T size={11} color={C.muted}>Next tier at {fmt(l.id, l.nextTarget)}</T>
+            )}
+          </Pressable>
+        ))}
       </Card>
 
       <Label>ATTRIBUTES</Label>
@@ -41,15 +105,8 @@ export default function Hero() {
         ))}
       </View>
 
-      <Card>
-        <T weight="800">{h.trainedToday ? 'Streak secured today' : 'Keep your streak alive'}</T>
-        <T size={13} color={C.muted}>
-          {openQuests > 0 ? `${openQuests} daily quest${openQuests > 1 ? 's' : ''} waiting.` : 'All daily quests claimed!'}
-          {' '}Rest days count if you log recovery.
-        </T>
-        <Button title={active ? 'Resume workout' : 'Start workout'} onPress={() => router.push('/log')} />
-        {!h.trainedToday && <Button title="Log a recovery day (+30 XP)" kind="ghost" onPress={logRecovery} />}
-      </Card>
+      <Button title={active ? 'Resume workout' : 'Start workout'} onPress={() => router.push('/log')} />
+      {!h.trainedToday && <Button title="Log a recovery day (+15 Renown)" kind="ghost" onPress={logRecovery} />}
     </Screen>
   );
 }

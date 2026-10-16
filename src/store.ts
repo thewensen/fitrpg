@@ -3,8 +3,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { RECOVERY_XP, scoreSession, skillBonus, strengthSkills, type SessionResult } from './game/engine';
 import { liftValue } from './game/performance';
+import { completedEntries, routineToEntries } from './game/routines';
 import { questById, questProgress } from './game/sidequests';
-import type { ActiveSideQuest, Entry, Exercise, LiftId, Profile, Quest, Session, SetLog, SideQuestRecord } from './game/types';
+import type { ActiveSideQuest, Entry, Exercise, LiftId, Profile, Quest, Routine, RoutineItem, Session, SetLog, SideQuestRecord } from './game/types';
 
 export const SIDE_QUEST_WIN = 150;
 export const SIDE_QUEST_TRY = 40;
@@ -12,6 +13,7 @@ export const SIDE_QUEST_TRY = 40;
 interface ActiveWorkout {
   startedAt: string;
   entries: Entry[];
+  routineName?: string;
 }
 
 interface State {
@@ -26,6 +28,9 @@ interface State {
   sideQuests: ActiveSideQuest[];
   questHistory: SideQuestRecord[];
   titles: string[];
+  routines: Routine[];
+  /** Rest seconds the lifter chose per exercise, overriding the defaults. */
+  restOverrides: Record<string, number>;
 
   setProfile: (p: Profile) => void;
   startWorkout: () => void;
@@ -45,6 +50,10 @@ interface State {
   /** Ends a completed quest: records whether the main lift improved and pays out Renown. */
   finishSideQuest: (lift: LiftId) => { success: boolean; title?: string } | null;
   abandonSideQuest: (lift: LiftId) => void;
+  saveRoutine: (name: string, items: RoutineItem[]) => void;
+  deleteRoutine: (id: string) => void;
+  startRoutine: (id: string) => void;
+  setRest: (exerciseId: string, seconds: number) => void;
   resetAll: () => void;
 }
 
@@ -65,6 +74,8 @@ export const useGame = create<State>()(
       sideQuests: [],
       questHistory: [],
       titles: [],
+      routines: [],
+      restOverrides: {},
 
       setProfile: (profile) => set({ profile }),
       startWorkout: () => set((s) => (s.active ? {} : { active: { startedAt: new Date().toISOString(), entries: [] } })),
@@ -88,9 +99,7 @@ export const useGame = create<State>()(
       finishWorkout: () => {
         const { active, profile, sessions, customExercises } = get();
         if (!active || !profile) return null;
-        const entries = active.entries
-          .map((e) => ({ ...e, sets: e.sets.filter((x) => (x.reps ?? 0) > 0 || (x.minutes ?? 0) > 0) }))
-          .filter((e) => e.sets.length > 0);
+        const entries = completedEntries(active.entries);
         if (entries.length === 0) {
           set({ active: null });
           return null;
@@ -169,6 +178,17 @@ export const useGame = create<State>()(
         });
         return { success, title };
       },
+      saveRoutine: (name, items) =>
+        set((s) => ({ routines: [...s.routines, { id: uid(), name: name.trim() || 'My routine', items }] })),
+      deleteRoutine: (id) => set((s) => ({ routines: s.routines.filter((r) => r.id !== id) })),
+      startRoutine: (id) =>
+        set((s) => {
+          const r = s.routines.find((x) => x.id === id);
+          if (!r || s.active) return {};
+          return { active: { startedAt: new Date().toISOString(), entries: routineToEntries(r, s.sessions), routineName: r.name } };
+        }),
+      setRest: (exerciseId, seconds) => set((s) => ({ restOverrides: { ...s.restOverrides, [exerciseId]: seconds } })),
+
       abandonSideQuest: (lift) => set((s) => ({ sideQuests: s.sideQuests.filter((q) => q.lift !== lift) })),
 
       resetAll: () =>
@@ -182,14 +202,19 @@ export const useGame = create<State>()(
           sideQuests: [],
           questHistory: [],
           titles: [],
+          routines: [],
+          restOverrides: {},
         }),
     }),
     {
       name: 'fitrpg',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 2,
-      // v1 saves predate side quests; level is now performance-based, so re-show the level-up from scratch.
-      migrate: (old) => ({ sideQuests: [], questHistory: [], titles: [], ...(old as object), seenLevel: 1 }) as unknown as State,
+      version: 3,
+      migrate: (old, version) => {
+        const base = { sideQuests: [], questHistory: [], titles: [], routines: [], restOverrides: {}, ...(old as object) };
+        // v1 levels were XP-based; level is now performance-based, so re-show the level-up from scratch.
+        return (version < 2 ? { ...base, seenLevel: 1 } : base) as unknown as State;
+      },
     },
   ),
 );

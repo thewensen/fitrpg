@@ -25,11 +25,24 @@ export interface SetLog {
   km?: number;
   warmup?: boolean;
   rir?: Rir;
+  /** Ticked off during a live workout. Not stored on saved sessions. */
+  done?: boolean;
 }
 
 export interface Entry {
   exerciseId: string;
   sets: SetLog[];
+}
+
+export interface RoutineItem {
+  exerciseId: string;
+  sets: number;
+}
+
+export interface Routine {
+  id: string;
+  name: string;
+  items: RoutineItem[];
 }
 
 export interface Session {

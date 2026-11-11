@@ -1,17 +1,22 @@
 import { router } from 'expo-router';
-import { Alert, Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { findExercise } from '../../game/exercises';
 import { dayKey, fromKg } from '../../game/engine';
+import { W } from '../../theme';
 import { useGame } from '../../store';
-import { C, Card, Label, Screen, T, Title } from '../../ui';
+import { useNow } from '../../useNow';
+import { Button, C, Card, Label, Screen, T, Title } from '../../ui';
 
 export default function History() {
   const sessions = useGame((s) => s.sessions);
   const custom = useGame((s) => s.customExercises);
   const unit = useGame((s) => s.profile?.unit ?? 'kg');
   const deleteSession = useGame((s) => s.deleteSession);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
 
-  const weekAgo = Date.now() - 7 * 864e5;
+  const now = useNow();
+  const weekAgo = now - 7 * 864e5;
   const week = sessions.filter((s) => new Date(s.date).getTime() >= weekAgo && s.kind === 'workout');
   const volume = week.reduce(
     (n, s) => n + s.entries.reduce((m, e) => m + e.sets.reduce((k, x) => k + (x.warmup ? 0 : (x.weight ?? 0) * (x.reps ?? 0)), 0), 0),
@@ -44,7 +49,7 @@ export default function History() {
             <T weight="800">
               {s.kind === 'recovery' ? 'Recovery day' : 'Workout'} · {dayKey(s.date)}
             </T>
-            <T weight="800" color={C.gold}>+{s.xp} XP</T>
+            <T weight="800" color={C.gold}>+{s.xp} {W.currency}</T>
           </View>
           {s.entries.map((e, i) => {
             const ex = findExercise(e.exerciseId, custom);
@@ -68,18 +73,16 @@ export default function History() {
               </Pressable>
             );
           })}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() =>
-              Alert.alert('Delete session?', 'Its XP will be removed too.', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Delete', style: 'destructive', onPress: () => deleteSession(s.id) },
-              ])
-            }
-            style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
-          >
-            <T size={13} color={C.danger}>Delete</T>
-          </Pressable>
+          {confirmId === s.id ? (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button title="Keep" kind="ghost" style={{ flex: 1 }} onPress={() => setConfirmId(null)} />
+              <Button title="Delete session" kind="danger" style={{ flex: 1 }} onPress={() => { deleteSession(s.id); setConfirmId(null); }} />
+            </View>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={() => setConfirmId(s.id)} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
+              <T size={13} color={C.danger}>Delete</T>
+            </Pressable>
+          )}
         </Card>
       ))}
     </Screen>

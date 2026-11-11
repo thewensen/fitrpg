@@ -1,5 +1,9 @@
-import { Alert, View } from 'react-native';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
 import { skillBonus } from '../../game/engine';
+import { W } from '../../theme';
+import { ThemePicker } from '../../ThemePicker';
 import { useGame } from '../../store';
 import { Bar, Button, C, Card, Label, Screen, T, Title } from '../../ui';
 import { useHero } from '../../useHero';
@@ -7,6 +11,7 @@ import { useHero } from '../../useHero';
 export default function Skills() {
   const { skills } = useHero();
   const resetAll = useGame((s) => s.resetAll);
+  const [confirmReset, setConfirmReset] = useState(false);
   const unlocked = skills.filter((s) => s.unlocked).length;
   const nextId = skills.find((s) => !s.unlocked)?.id;
 
@@ -15,7 +20,7 @@ export default function Skills() {
       <Title>Skill Tree</Title>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Label>STRENGTH BRANCH</Label>
-        <T size={13} color={C.muted}>{unlocked} / {skills.length} · +{Math.round(skillBonus(skills) * 100)}% STR XP</T>
+        <T size={13} color={C.muted}>{unlocked} / {skills.length} · +{Math.round(skillBonus(skills) * 100)}% STR {W.currency}</T>
       </View>
       {skills.map((s, i) => (
         <View key={s.id} style={{ alignItems: 'stretch' }}>
@@ -34,16 +39,20 @@ export default function Skills() {
         </View>
       ))}
       <T size={13} color={C.muted}>Cardio and Bodyweight branches unlock in a later update.</T>
-      <Button
-        title="Reset hero"
-        kind="danger"
-        onPress={() =>
-          Alert.alert('Reset hero?', 'This deletes your profile and every logged session on this device.', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Reset', style: 'destructive', onPress: resetAll },
-          ])
-        }
-      />
+      <Label>REALM</Label>
+      <ThemePicker onChange={() => setTimeout(() => router.navigate('/skills'), 0)} />
+      {confirmReset ? (
+        <Card>
+          <T weight="800">Reset your hero?</T>
+          <T size={13} color={C.muted}>This deletes your profile and every logged session on this device.</T>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button title="Cancel" kind="ghost" style={{ flex: 1 }} onPress={() => setConfirmReset(false)} />
+            <Button title="Reset" kind="danger" style={{ flex: 1 }} onPress={resetAll} />
+          </View>
+        </Card>
+      ) : (
+        <Button title="Reset hero" kind="danger" onPress={() => setConfirmReset(true)} />
+      )}
     </Screen>
   );
 }

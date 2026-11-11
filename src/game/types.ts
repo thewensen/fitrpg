@@ -14,6 +14,9 @@ export interface Exercise {
   custom?: boolean;
 }
 
+/** Reps in reserve, bucketed: 0 = 0–1 left, 2 = 2–3 left, 4 = 4 or more left. */
+export type Rir = 0 | 2 | 4;
+
 /** One logged set. Weight is always stored in kg. */
 export interface SetLog {
   weight?: number;
@@ -21,11 +24,25 @@ export interface SetLog {
   minutes?: number;
   km?: number;
   warmup?: boolean;
+  rir?: Rir;
+  /** Ticked off during a live workout. Not stored on saved sessions. */
+  done?: boolean;
 }
 
 export interface Entry {
   exerciseId: string;
   sets: SetLog[];
+}
+
+export interface RoutineItem {
+  exerciseId: string;
+  sets: number;
+}
+
+export interface Routine {
+  id: string;
+  name: string;
+  items: RoutineItem[];
 }
 
 export interface Session {
@@ -47,6 +64,23 @@ export interface Profile {
   unit: Unit;
   goal: Goal;
   experience: Experience;
+}
+
+export type LiftId = 'back-squat' | 'bench-press' | 'deadlift' | 'overhead-press' | 'pull-up' | 'push-up' | 'run';
+
+export interface ActiveSideQuest {
+  lift: LiftId;
+  questId: string;
+  startedAt: string;
+  /** Best estimated performance on the main lift when the quest began. */
+  baseline: number;
+}
+
+export interface SideQuestRecord {
+  lift: LiftId;
+  questId: string;
+  finishedAt: string;
+  success: boolean;
 }
 
 export interface Quest {

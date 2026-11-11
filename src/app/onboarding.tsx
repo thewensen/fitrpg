@@ -3,6 +3,8 @@ import { Pressable, TextInput, View } from 'react-native';
 import { CLASSES } from '../game/exercises';
 import { toKg } from '../game/engine';
 import type { Experience, Goal, HeroClass, Unit } from '../game/types';
+import { W } from '../theme';
+import { ThemePicker } from '../ThemePicker';
 import { useGame } from '../store';
 import { Button, C, Card, Chip, Label, Screen, T, Title, input } from '../ui';
 
@@ -29,6 +31,16 @@ export default function Onboarding() {
   if (step === 0)
     return (
       <Screen>
+        <Title>Choose your realm</Title>
+        <T color={C.muted}>Pick the world your training lives in. You can change it any time.</T>
+        <ThemePicker />
+        <Button title="Next: create your hero" onPress={() => setStep(1)} />
+      </Screen>
+    );
+
+  if (step === 1)
+    return (
+      <Screen>
         <Title>Create your hero</Title>
         <T color={C.muted}>Every rep you log makes your character stronger.</T>
         <Label>HERO NAME</Label>
@@ -52,18 +64,18 @@ export default function Onboarding() {
           <Chip label="lb" active={unit === 'lb'} onPress={() => setUnit('lb')} />
         </View>
         <T size={13} color={C.muted}>Used for strength skill unlocks (e.g. deadlift 1.5× bodyweight).</T>
-        <Button title="Next: choose a class" disabled={!valid} onPress={() => setStep(1)} />
+        <Button title="Next: choose a class" disabled={!valid} onPress={() => setStep(2)} />
       </Screen>
     );
 
   return (
     <Screen>
       <Title>Choose your class</Title>
-      <T color={C.muted}>Your class earns bonus XP for its favourite training. You can still do anything.</T>
+      <T color={C.muted}>Your class decides what your level measures, and earns bonus {W.currency} for its favourite training. You can still do anything.</T>
       {(Object.keys(CLASSES) as HeroClass[]).map((k) => (
         <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: heroClass === k }} onPress={() => setHeroClass(k)}>
           <Card style={{ borderWidth: 2, borderColor: heroClass === k ? C.gold : 'transparent' }}>
-            <T size={20} weight="800">{CLASSES[k].name}</T>
+            <T size={20} weight="800">{W.classes[k]}</T>
             <T color={C.muted}>{CLASSES[k].blurb}</T>
           </Card>
         </Pressable>
@@ -74,7 +86,7 @@ export default function Onboarding() {
           setProfile({ name: name.trim(), heroClass, goal, experience, unit, bodyweight: toKg(bodyweight, unit) })
         }
       />
-      <Button title="Back" kind="ghost" onPress={() => setStep(0)} />
+      <Button title="Back" kind="ghost" onPress={() => setStep(1)} />
     </Screen>
   );
 }

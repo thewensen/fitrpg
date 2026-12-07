@@ -70,7 +70,7 @@ async function enter(user) {
 }
 async function afterSetup(to) {
   if (to) { view = to; show(); }
-  const tour = await import("./tour.js?v=11");
+  const tour = await import("./tour.js?v=14");
   if (!tour.seen(me.id)) setTimeout(() => { if (!to) { view = "train"; show(); } tour.start(me.id); }, 400);
 }
 let ob = null;
@@ -94,8 +94,6 @@ function settings() {
   $("#v-settings").innerHTML = `<header class="top"><div><h1>Settings</h1><div class="sub">${n} sessions · ${r} runs</div></div></header>
   <div class="card"><h2><span>Sync</span></h2><div class="row"><div class="l"><b>Account</b><span>${esc(me && me.email || "")}</span></div><div class="r" id="syncLine">${pill()}</div></div>
     <div class="acts"><button class="btn" data-a="sync">Sync now</button></div></div>
-  <div class="card"><h2><span>Import from Brain OS</span></h2><div class="note small">In Brain OS, open Settings and tap <b>Copy training data for FitRPG</b>, then paste here. Existing entries are kept; only missing ones are added.</div>
-    <textarea id="imp" rows="4" placeholder="Paste here"></textarea><div class="acts"><button class="btn pri" data-a="import">Import</button></div></div>
   <div class="card"><h2><span>Theme</span></h2><div class="note small">Pick the profile that fits how you train, then fine-tune the three colours if you like.</div><div id="tpick">${theme.pickerHTML()}</div></div>
   <div class="card"><h2><span>Account</span></h2><div class="acts"><button class="btn" data-a="tour">Take the tour</button><button class="btn" data-a="onboard">Redo setup questions</button><button class="btn" data-a="signout">Sign out</button></div></div>
   <div class="note small" style="text-align:center;margin:18px 0 120px">Your training log is private to your account (Supabase, Sydney).</div>`;
@@ -106,13 +104,8 @@ document.addEventListener("click", async e => {
   const a = e.target.closest("[data-a]"); if (a) {
     const k = a.dataset.a;
     if (k === "sync") { await store.syncNow(); toast("Synced"); }
-    if (k === "import") {
-      let o; try { o = JSON.parse($("#imp").value.trim()); } catch { return toast("That doesn't look like a Brain OS export"); }
-      if (!o || o.kind !== "fitrpg-export" || !o.docs) return toast("That doesn't look like a Brain OS export");
-      const added = store.importDocs(o.docs); $("#imp").value = ""; toast(`Imported ${added} entries`); settings();
-    }
     if (k === "onboard") { onboarding(); return; }
-    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=11")).start(me.id); }
+    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=14")).start(me.id); }
     if (k === "signout") { await store.syncNow().catch(() => { }); store.clearLocal(); await store.auth.signOut(); location.reload(); }
     return;
   }

@@ -19,7 +19,7 @@ const STEPS = [
   { go: "program", sel: '[data-p="pickopen"], .plans', card: true, t: "Templates", b: "Edit any workout, add exercises, or start again from a common plan. Loads go up automatically when you hit the top of the rep range." },
   { go: "program", sel: '[data-p="rup"], [data-p="radd"]', card: true, t: "Weekly routine", b: "The order your workouts rotate in, and which day each one falls on." },
   // Settings
-  { go: "settings", sel: '[data-dock="settings"]', t: "Settings", b: "Sync, import, your account and how the app looks." },
+  { go: "settings", sel: '[data-dock="settings"]', t: "Settings", b: "Sync, your account and how the app looks." },
   { go: "settings", sel: "#tpick", card: true, t: "Your colours", b: "Pick a theme that fits how you train, or fine-tune the three colours yourself." },
   { go: "settings", sel: '[data-a="tour"]', card: true, t: "Need a refresher?", b: "Replay this tour or redo your setup questions here any time." },
   { go: "0", t: "You're set", b: "Head to Today and log your first set." },

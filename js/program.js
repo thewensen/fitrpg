@@ -4,7 +4,7 @@
 import { db } from "./store.js";
 import { esc, toast } from "./core.js";
 import { EXLIB } from "./exlib.js";
-import { PLANS, build } from "./plans.js?v=4";
+import { PLANS, build } from "./plans.js?v=5";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DEF_ROUTINE = { rot: ["Upper A", "Lower B", "Upper B", "Lower A"], days: { "Upper A": 1, "Lower B": 2, "Upper B": 4, "Lower A": 5 } };

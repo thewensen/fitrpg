@@ -16,7 +16,7 @@ export const PLANS = [
     W("Upper B", 4, [["Incline Dumbbell Press", "3 × 8–12"], ["Pull-Up", "3 × 5–10", "BW"], ["Seated Cable Row", "3 × 10–12"], ["Lateral Raise", "3 × 12–15"], ["Hammer Curl", "2 × 10–15"], ["Overhead Triceps Extension", "2 × 10–15"]]),
     W("Lower B", 5, [["Deadlift", "3 × 5–8"], ["Bulgarian Split Squat", "3 × 8–12"], ["Leg Extension", "3 × 12–15"], ["Hip Thrust", "3 × 8–12"], ["Hanging Leg Raise", "3 × 10–15", "BW"]]),
   ]},
-  { id: "ppl", name: "Push / Pull / Legs", days: 6, level: "Intermediate", desc: "Each muscle twice a week over six days. Run it once through for three days if you're busier.", w: [
+  { id: "ppl", name: "Push / Pull / Legs", days: 6, level: "Intermediate", desc: "Each muscle twice a week over six days.", w: [
     W("Push A", 1, [["Bench Press", "3 × 6–10"], ["Overhead Press", "3 × 8–12"], ["Incline Dumbbell Press", "3 × 8–12"], ["Lateral Raise", "3 × 12–15"], ["Triceps Pushdown", "3 × 10–15"]]),
     W("Pull A", 2, [["Deadlift", "3 × 5–8"], ["Pull-Up", "3 × 5–10", "BW"], ["Seated Cable Row", "3 × 10–12"], ["Face Pull", "3 × 12–15"], ["Barbell Curl", "3 × 10–12"]]),
     W("Legs A", 3, [["Barbell Squat", "3 × 6–10"], ["Romanian Deadlift", "3 × 8–10"], ["Leg Press", "3 × 10–15"], ["Leg Curl", "3 × 10–15"], ["Standing Calf Raise", "4 × 10–15"]]),
@@ -38,6 +38,14 @@ export const PLANS = [
     W("Arms", 5, [["Barbell Curl", "3 × 8–12"], ["Close-Grip Bench Press", "3 × 6–10"], ["Hammer Curl", "3 × 10–12"], ["Triceps Pushdown", "3 × 10–15"], ["Preacher Curl", "2 × 12–15"]]),
   ]},
 ];
+// Lighter variants of the same splits: same workouts, fewer days per week
+const V = (id, from, name, level, desc, sched) => { const b = PLANS.find(x => x.id === from); return { id, name, days: Object.keys(sched).length, level, desc, w: b.w.filter(w => w.n in sched).map(w => ({ ...w, d: sched[w.n] })) }; };
+const VARS = [
+  [ "fb3", V("fb2", "fb3", "Full Body", "Beginner", "Two whole-body sessions a week. Good if you're short on time.", { "Full Body A": 1, "Full Body B": 4 }) ],
+  [ "ul4", V("ul2", "ul4", "Upper / Lower", "Beginner", "One upper and one lower session a week.", { "Upper A": 1, "Lower A": 4 }) ],
+  [ "ppl", V("ppl3", "ppl", "Push / Pull / Legs", "Beginner", "One push, one pull and one legs session a week.", { "Push A": 1, "Pull A": 3, "Legs A": 5 }) ],
+];
+VARS.forEach(([after, v]) => PLANS.splice(PLANS.findIndex(x => x.id === after), 0, v));
 export function build(p) {
   const rows = [];
   p.w.forEach(w => w.xs.forEach(([exercise, target, load], i) => rows.push({ session: w.n, exercise, order: i + 1, target, load: load || "", note: "", next: false, due: "" })));

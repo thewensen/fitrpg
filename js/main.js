@@ -70,12 +70,12 @@ async function enter(user) {
 }
 async function afterSetup(to) {
   if (to) { view = to; show(); }
-  const tour = await import("./tour.js?v=7");
+  const tour = await import("./tour.js?v=11");
   if (!tour.seen(me.id)) setTimeout(() => { if (!to) { view = "train"; show(); } tour.start(me.id); }, 400);
 }
 let ob = null;
 async function onboarding() {
-  ob = await import("./onboard.js?v=7");
+  ob = await import("./onboard.js?v=11");
   ["v-train", "v-program", "v-settings"].forEach(id => $("#" + id).hidden = true);
   let box = $("#v-onboard"); if (!box) { box = document.createElement("section"); box.id = "v-onboard"; main.append(box); }
   box.hidden = false; document.body.classList.remove("hasdock"); view = "onboard"; scrollTo(0, 0);
@@ -112,7 +112,7 @@ document.addEventListener("click", async e => {
       const added = store.importDocs(o.docs); $("#imp").value = ""; toast(`Imported ${added} entries`); settings();
     }
     if (k === "onboard") { onboarding(); return; }
-    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=7")).start(me.id); }
+    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=11")).start(me.id); }
     if (k === "signout") { await store.syncNow().catch(() => { }); store.clearLocal(); await store.auth.signOut(); location.reload(); }
     return;
   }

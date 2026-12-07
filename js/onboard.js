@@ -1,7 +1,7 @@
 // Onboarding for new users: a few questions, then a recommended plan built from the answers.
 import { db } from "./store.js";
 import { esc } from "./core.js";
-import * as theme from "./theme.js?v=7";
+import * as theme from "./theme.js?v=10";
 
 /* ---------- questions ---------- */
 const EQ = [

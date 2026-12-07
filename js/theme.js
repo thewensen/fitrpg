@@ -6,6 +6,10 @@ export const PROFILES = [
   { id: "volt", name: "Volt", who: "CrossFit & HIIT", note: "High intensity, always on the clock", p: "#0b0e0c", s: "#00c2ff", a: "#c6f432" },
   { id: "royal", name: "Royal", who: "Bodybuilder", note: "Classic physique, gold standard", p: "#0b1020", s: "#8fa6ff", a: "#e0a526" },
   { id: "chalk", name: "Chalk", who: "Runner & endurance", note: "Bright, clean, built for daylight", p: "#f3f4f6", s: "#2f7bff", a: "#ff4f8b" },
+  { id: "trail", name: "Trail", who: "Outdoor & functional", note: "Earth, timber and leather: brown and natural tones", p: "#1c1612", s: "#9bb07a", a: "#c8894a" },
+  { id: "ember", name: "Ember", who: "Boxing & combat", note: "Fight-night heat, red corner energy", p: "#140b0b", s: "#ffb347", a: "#ff3b3b" },
+  { id: "glacier", name: "Glacier", who: "Swimmer & cold plunge", note: "Cool, crisp and composed", p: "#0a1418", s: "#a7f3f0", a: "#38bdf8" },
+  { id: "sage", name: "Sage", who: "Yoga & recovery", note: "Soft greens, light and grounded", p: "#eef1ea", s: "#7a8f6a", a: "#5b7f5e" },
   { id: "studio", name: "Studio", who: "Pilates & mobility", note: "Calm, warm and steady", p: "#f6f1ea", s: "#8c7ac8", a: "#d9653b" },
 ];
 export const DEFAULT = PROFILES[0];

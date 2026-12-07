@@ -11,4 +11,4 @@ body:not(.hasdock) #dock{display:none}
 .sync{font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--pane-2)}
 .sync.ok{color:#30d158}.sync.busy{color:var(--tint)}.sync.warn{color:#ffd60a}.sync.bad{color:#ff6b5e}
 main{padding:calc(8px + env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto}
-.gate .logo{width:88px;height:88px;border-radius:22px;box-shadow:0 10px 30px rgba(10,132,255,.25)}
+.gate .logo{width:88px;height:88px;border-radius:22px;box-shadow:0 10px 30px rgba(212,174,98,.2)}

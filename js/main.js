@@ -90,12 +90,14 @@ function settings() {
     <div class="acts"><button class="btn" data-a="sync">Sync now</button></div></div>
   <div class="card"><h2><span>Import from Brain OS</span></h2><div class="note small">In Brain OS, open Settings and tap <b>Copy training data for FitRPG</b>, then paste here. Existing entries are kept; only missing ones are added.</div>
     <textarea id="imp" rows="4" placeholder="Paste here"></textarea><div class="acts"><button class="btn pri" data-a="import">Import</button></div></div>
+  <div class="card"><h2><span>Theme</span></h2><div class="chips cwrap">${[["ledger", "Ledger"], ["glass", "Liquid Glass"], ["glass-light", "Glass Light"]].map(([k, l]) => `<button class="chipb ${document.documentElement.dataset.skin === k ? "on" : ""}" data-theme-pick="${k}">${l}</button>`).join("")}</div></div>
   <div class="card"><h2><span>This device</span></h2>
     <form id="tokF" class="gform"><label class="lbl">GitHub token ${store.token.get() ? "(saved)" : "(missing)"}</label><input id="tok2" type="password" placeholder="Replace token" autocomplete="off"><button class="btn">Save token</button></form>
     <div class="acts"><button class="btn" data-a="lock">Lock</button><button class="btn" data-a="forget">Forget this device</button></div></div>
   <div class="note small" style="text-align:center;margin:18px 0 120px">Your data is encrypted on this phone before it reaches GitHub. The app's code is public; your training log is not.</div>`;
 }
 document.addEventListener("click", async e => {
+  const tp = e.target.closest("[data-theme-pick]"); if (tp) { document.documentElement.dataset.skin = tp.dataset.themePick; document.documentElement.style.colorScheme = /light$/.test(tp.dataset.themePick) ? "light" : "dark"; try { localStorage.setItem("il-theme", tp.dataset.themePick); } catch { } settings(); return; }
   const a = e.target.closest("[data-a]"); if (a) {
     const k = a.dataset.a;
     if (k === "sync") { await store.syncNow(); toast("Synced"); }

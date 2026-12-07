@@ -9,7 +9,7 @@ const ICON = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
 };
 const STATUS = { idle: ["", ""], syncing: ["Syncing…", "busy"], synced: ["Synced", "ok"], pending: ["Saving…", "busy"], offline: ["Offline", "warn"], "offline-pending": ["Offline · will sync", "warn"], error: ["Sync failed · retrying", "bad"], auth: ["GitHub token needed", "bad"] };
-let train = null, meta = null, view = "train";
+let train = null, meta = null, view = "train", curKey = null;
 const main = $("#app");
 
 /* ---------- screens ---------- */
@@ -39,7 +39,7 @@ function setupView(msg = "") {
     <div class="err">${esc(msg)}</div><button class="btn pri wide">Create encrypted storage</button></form>`);
 }
 function unlockView(msg = "") {
-  screen(gateHead("FitRPG", "Locked") + `<form id="unlockF" class="gform">${tokenField()}
+  screen(gateHead("FitRPG", "Locked") + `<form id="unlockF" class="gform">${meta && meta.tok ? "" : tokenField()}
     <label class="lbl">Password</label><input id="pw" type="password" autocomplete="current-password" required autofocus>
     <label class="chk"><input type="checkbox" id="rem" checked> Keep this device unlocked</label>
     <div class="err">${esc(msg)}</div><button class="btn pri wide">Unlock</button></form>`);
@@ -58,13 +58,16 @@ document.addEventListener("submit", async e => {
     try { const key = await store.unlock(meta, $("#pw").value); if ($("#rem").checked) await store.rememberKey(key); enter(key); }
     catch (err) { unlockView(err.code === "bad_password" ? "Wrong password." : "Couldn't unlock."); }
   }
-  if (e.target.id === "tokF") { e.preventDefault(); store.token.set($("#tok2").value); const ok = await store.checkToken(); toast(ok === "ok" ? "Token saved" : "That token doesn't work"); if (ok !== "ok") store.token.clear(); store.syncNow(); settings(); }
+  if (e.target.id === "tokF") { e.preventDefault(); store.token.set($("#tok2").value); const ok = await store.checkToken(); toast(ok === "ok" ? "Token saved" : "That token doesn't work"); if (ok !== "ok") store.token.clear(); else if (curKey) { try { meta = await store.saveTokenToMeta(meta, curKey); } catch { } } store.syncNow(); settings(); }
   if (train && view === "train" && train.onSubmit) train.onSubmit(e);
 });
 document.addEventListener("click", e => { if (e.target.closest("#retry")) boot(); });
 
 /* ---------- the app ---------- */
 async function enter(key, fresh) {
+  curKey = key;
+  await store.tokenFromMeta(meta, key);
+  if (meta && !meta.tok && store.token.get() && navigator.onLine) { try { meta = await store.saveTokenToMeta(meta, key); } catch { } }
   main.innerHTML = `<section id="v-train"></section><section id="v-settings" hidden></section>`;
   document.body.classList.add("hasdock");
   await store.start(key);

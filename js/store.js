@@ -63,6 +63,16 @@ export async function unlock(meta, password) {
   try { if ((await open(key, meta.check)) !== "fitrpg") throw 0; } catch { const e = new Error("Wrong password"); e.code = "bad_password"; throw e; }
   return key;
 }
+// The GitHub token, sealed with the same key, so any browser only needs the password
+export async function saveTokenToMeta(meta, key) {
+  const t = token.get(); if (!t) return meta;
+  const f = await getFile(META), cur = f ? JSON.parse(f.text) : meta;
+  if (cur.tok) { try { if ((await open(key, cur.tok)) === t) return { ...cur, sha: f && f.sha }; } catch { } }
+  const next = { v: cur.v, salt: cur.salt, iter: cur.iter, check: cur.check, tok: await seal(key, t) };
+  const r = await putFile(META, JSON.stringify(next, null, 1), f ? f.sha : null, "Store encrypted access token");
+  return { ...next, sha: r.content.sha };
+}
+export async function tokenFromMeta(meta, key) { if (!meta || !meta.tok || token.get()) return; try { token.set(await open(key, meta.tok)); } catch { } }
 export async function keyMatches(meta, key) { try { return (await open(key, meta.check)) === "fitrpg"; } catch { return false; } }
 
 /* ---------- the document store ---------- */

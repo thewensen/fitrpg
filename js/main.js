@@ -22,72 +22,68 @@ function applyAccent() {
   r.style.setProperty("--on-fill", on, "important"); r.style.setProperty("--on-tint", on, "important");
 }
 applyAccent();
-let train = null, meta = null, view = "train", curKey = null;
+let train = null, view = "train", me = null;
 const main = $("#app");
 
-/* ---------- screens ---------- */
+/* ---------- screens: sign in / sign up / reset ---------- */
 function screen(html) { main.innerHTML = `<div class="gate">${html}</div>`; document.body.classList.remove("hasdock"); }
-const tokenField = () => store.token.get() ? "" : `<label class="lbl">GitHub token</label><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…" required>
-  <div class="note small">A fine-grained token with <b>Contents: Read and write</b> on <b>${esc(store.REPO)}</b> only. Saved on this device, never uploaded.</div>`;
 function gateHead(t, s) { return `<div class="brand"><img class="logo" src="logo.svg" alt="" width="88" height="88"><h1>${t}</h1><p>${s}</p></div>`; }
-
+let entered = false;
 async function boot() {
   screen(gateHead("Iron Ledger", "Opening…"));
-  try { meta = await store.loadMeta(); } catch { meta = undefined; }
-  const remembered = await store.recallKey();
-  if (meta === undefined) {
-    if (remembered) return enter(remembered); // offline but this device is unlocked
-    return screen(gateHead("Iron Ledger", "Can't reach GitHub. Check your connection.") + `<button class="btn pri" id="retry">Try again</button>`);
-  }
-  if (!meta) return setupView();
-  if (remembered && await store.keyMatches(meta, remembered)) return enter(remembered);
-  unlockView();
+  let s = null; try { s = await store.auth.session(); } catch { }
+  if (s) return enter(s.user);
+  authView("in");
 }
-function setupView(msg = "") {
-  screen(gateHead("Set up Iron Ledger", "Choose the password that encrypts your training data. You'll need it on each new device.") + `
-  <form id="setupF" class="gform">${tokenField()}
-    <label class="lbl">New password</label><input id="pw1" type="password" autocomplete="new-password" minlength="12" required placeholder="At least 12 characters">
-    <label class="lbl">Repeat password</label><input id="pw2" type="password" autocomplete="new-password" required>
-    <div class="note small">There's no reset: if you forget it, the data can't be decrypted. A long phrase of 4–5 words works well.</div>
-    <div class="err">${esc(msg)}</div><button class="btn pri wide">Create encrypted storage</button></form>`);
+function authView(mode, msg = "", ok = "") {
+  const T = { in: ["Iron Ledger", "Sign in to your training log."], up: ["Create account", "One account, all your devices."], reset: ["Reset password", "We'll email you a link."], newpw: ["New password", "Choose a new password."] }[mode];
+  screen(gateHead(T[0], T[1]) + `<form id="authF" class="gform" data-mode="${mode}">
+    ${mode !== "newpw" ? `<label class="lbl">Email</label><input id="em" type="email" autocomplete="email" required value="${esc(localStorage.getItem("il-email") || "")}">` : ""}
+    ${mode !== "reset" ? `<label class="lbl">Password</label><input id="pw" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" minlength="8" required>` : ""}
+    <div class="err">${esc(msg)}</div>${ok ? `<div class="note small" style="color:var(--good)">${esc(ok)}</div>` : ""}
+    <button class="btn pri wide">${{ in: "Sign in", up: "Create account", reset: "Send reset link", newpw: "Save password" }[mode]}</button></form>
+    <div class="gatelinks">${mode === "in" ? `<button class="linkb" data-auth="up">Create an account</button><button class="linkb" data-auth="reset">Forgot password?</button>` : mode === "newpw" ? "" : `<button class="linkb" data-auth="in">Back to sign in</button>`}</div>`);
 }
-function unlockView(msg = "") {
-  screen(gateHead("Iron Ledger", "Locked") + `<form id="unlockF" class="gform">${meta && meta.tok ? "" : tokenField()}
-    <label class="lbl">Password</label><input id="pw" type="password" autocomplete="current-password" required autofocus>
-    <label class="chk"><input type="checkbox" id="rem" checked> Keep this device unlocked</label>
-    <div class="err">${esc(msg)}</div><button class="btn pri wide">Unlock</button></form>`);
-}
+store.auth.onChange((ev, s) => {
+  if (ev === "PASSWORD_RECOVERY") authView("newpw");
+  else if (ev === "SIGNED_IN" && s && !entered && !location.hash.includes("type=recovery")) enter(s.user);
+});
 document.addEventListener("submit", async e => {
-  if (e.target.id === "setupF") {
-    e.preventDefault(); const t = $("#tok"); if (t) store.token.set(t.value);
-    const a = $("#pw1").value, b = $("#pw2").value; if (a !== b) return setupView("The passwords don't match.");
-    const ok = await store.checkToken(); if (ok !== "ok") { if (ok !== "offline") store.token.clear(); return setupView(ok === "readonly" ? "That token can't write to the repository." : ok === "offline" ? "You're offline." : "That token doesn't work for " + store.REPO + "."); }
-    e.target.querySelector("button").disabled = true; e.target.querySelector("button").textContent = "Encrypting…";
-    try { const r = await store.createAccount(a); meta = r.meta; await store.rememberKey(r.key); enter(r.key, true); } catch (err) { setupView("Couldn't save to GitHub (" + (err.status || err.message) + ")."); }
+  if (e.target.id === "authF") {
+    e.preventDefault(); const mode = e.target.dataset.mode, em = ($("#em") || {}).value, pw = ($("#pw") || {}).value, btn = e.target.querySelector("button"); btn.disabled = true;
+    if (em) try { localStorage.setItem("il-email", em); } catch { }
+    try {
+      if (mode === "in") { const s = await store.auth.signIn(em, pw); return enter(s.user); }
+      if (mode === "up") { const r = await store.auth.signUp(em, pw); if (r.session) return enter(r.user); return authView("in", "", "Check your email to confirm your account, then sign in."); }
+      if (mode === "reset") { await store.auth.reset(em); return authView("in", "", "If that email has an account, a reset link is on its way."); }
+      if (mode === "newpw") { await store.auth.setPassword(pw); history.replaceState(null, "", location.pathname); const s = await store.auth.session(); toast("Password updated"); return enter(s.user); }
+    } catch (err) { authView(mode, /Invalid login/i.test(err.message) ? "Wrong email or password." : /confirm/i.test(err.message) ? "Confirm your email first (check your inbox)." : err.message || "Something went wrong."); }
+    return;
   }
-  if (e.target.id === "unlockF") {
-    e.preventDefault(); const t = $("#tok"); if (t) store.token.set(t.value);
-    const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "Unlocking…";
-    try { const key = await store.unlock(meta, $("#pw").value); if ($("#rem").checked) await store.rememberKey(key); enter(key); }
-    catch (err) { unlockView(err.code === "bad_password" ? "Wrong password." : "Couldn't unlock."); }
+  if (e.target.id === "legF") {
+    e.preventDefault(); const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "Decrypting…";
+    try {
+      const L = await import("./legacy.js"), meta = await L.loadMeta(); if (!meta) throw new Error("No old data found");
+      const key = await L.unlock(meta, $("#legpw").value), f = await L.getFile(L.FILE), docs = await L.open(key, f.text), map = {};
+      for (const [p, v] of Object.entries(docs)) map[p] = v.d;
+      const n = store.importDocs(map); toast(`Imported ${n} entries`); settings();
+    } catch (err) { toast(err.code === "bad_password" ? "Wrong old password" : "Couldn't import: " + (err.message || "error")); btn.disabled = false; btn.textContent = "Import old data"; }
+    return;
   }
-  if (e.target.id === "tokF") { e.preventDefault(); store.token.set($("#tok2").value); const ok = await store.checkToken(); toast(ok === "ok" ? "Token saved" : "That token doesn't work"); if (ok !== "ok") store.token.clear(); else if (curKey) { try { meta = await store.saveTokenToMeta(meta, curKey); } catch { } } store.syncNow(); settings(); }
   if (view === "program") { program.onSubmit(e); return; }
   if (train && view === "train" && train.onSubmit) train.onSubmit(e);
 });
-document.addEventListener("click", e => { if (e.target.closest("#retry")) boot(); });
+document.addEventListener("click", e => { const a = e.target.closest("[data-auth]"); if (a) authView(a.dataset.auth); });
 
 /* ---------- the app ---------- */
-async function enter(key, fresh) {
-  curKey = key;
-  await store.tokenFromMeta(meta, key);
-  if (meta && !meta.tok && store.token.get() && navigator.onLine) { try { meta = await store.saveTokenToMeta(meta, key); } catch { } }
+async function enter(user) {
+  if (entered) return; entered = true; me = user;
   main.innerHTML = `<section id="v-train"></section><section id="v-program" hidden></section><section id="v-settings" hidden></section>`;
   document.body.classList.add("hasdock");
-  await store.start(key);
+  await store.start(user.id);
   train = await import("./train.js");
   await train.mount($("#v-train"));
-  if (fresh || store.count("sessions") === 0) { view = "settings"; show(); toast("Storage ready. Import your history from Brain OS."); }
+  if (store.count("sessions") === 0) { view = "settings"; show(); toast("Welcome! Bring your history in from Settings."); }
 }
 function show() {
   $("#v-train").hidden = view !== "train"; $("#v-settings").hidden = view !== "settings"; $("#v-program").hidden = view !== "program";
@@ -100,16 +96,16 @@ store.onStatus(() => { const p = $("#syncPill"); if (p) p.innerHTML = pill(); if
 function settings() {
   const n = store.count("sessions"), r = store.count("runs");
   $("#v-settings").innerHTML = `<header class="top"><div><h1>Settings</h1><div class="sub">${n} sessions · ${r} runs</div></div></header>
-  <div class="card"><h2><span>Sync</span></h2><div class="row"><div class="l"><b>GitHub</b><span>${esc(store.REPO)} · data/db.enc (encrypted)</span></div><div class="r" id="syncLine">${pill()}</div></div>
+  <div class="card"><h2><span>Sync</span></h2><div class="row"><div class="l"><b>Account</b><span>${esc(me && me.email || "")}</span></div><div class="r" id="syncLine">${pill()}</div></div>
     <div class="acts"><button class="btn" data-a="sync">Sync now</button></div></div>
   <div class="card"><h2><span>Import from Brain OS</span></h2><div class="note small">In Brain OS, open Settings and tap <b>Copy training data for FitRPG</b>, then paste here. Existing entries are kept; only missing ones are added.</div>
     <textarea id="imp" rows="4" placeholder="Paste here"></textarea><div class="acts"><button class="btn pri" data-a="import">Import</button></div></div>
   <div class="card"><h2><span>Theme</span></h2><div class="chips cwrap">${[["telemetry", "Telemetry"], ["telemetry-light", "Telemetry Light"], ["glass", "Liquid Glass"], ["glass-light", "Glass Light"]].map(([k, l]) => `<button class="chipb ${document.documentElement.dataset.skin === k ? "on" : ""}" data-theme-pick="${k}">${l}</button>`).join("")}</div></div>
   <div class="card"><h2><span>Accent colour</span></h2><div class="accents">${ACCENTS.map(([k, l, c]) => `<button class="acc ${(localStorage.getItem("il-accent") || "") === k ? "on" : ""}" data-accent="${k}" aria-label="${l}" title="${l}"><i style="background:${c || "conic-gradient(#ff5a1f 0 25%,#2f7bff 0 50%,#12b5a6 0 75%,#8b5cf6 0)"}"></i><span>${l}</span></button>`).join("")}</div></div>
-  <div class="card"><h2><span>This device</span></h2>
-    <form id="tokF" class="gform"><label class="lbl">GitHub token ${store.token.get() ? "(saved)" : "(missing)"}</label><input id="tok2" type="password" placeholder="Replace token" autocomplete="off"><button class="btn">Save token</button></form>
-    <div class="acts"><button class="btn" data-a="lock">Lock</button><button class="btn" data-a="forget">Forget this device</button></div></div>
-  <div class="note small" style="text-align:center;margin:18px 0 120px">Your data is encrypted on this phone before it reaches GitHub. The app's code is public; your training log is not.</div>`;
+  <div class="card"><h2><span>Bring in old data</span></h2><div class="note small">Your log from the old password-encrypted version (before accounts). Enter that old password once; entries you already have are kept.</div>
+    <form id="legF" class="gform"><input id="legpw" type="password" placeholder="Old Iron Ledger password" autocomplete="off" required><button class="btn">Import old data</button></form></div>
+  <div class="card"><h2><span>Account</span></h2><div class="acts"><button class="btn" data-a="signout">Sign out</button></div></div>
+  <div class="note small" style="text-align:center;margin:18px 0 120px">Your training log is private to your account (Supabase, Sydney).</div>`;
 }
 document.addEventListener("click", async e => {
   const ac = e.target.closest("[data-accent]"); if (ac) { try { localStorage.setItem("il-accent", ac.dataset.accent); } catch { } applyAccent(); settings(); return; }
@@ -122,8 +118,7 @@ document.addEventListener("click", async e => {
       if (!o || o.kind !== "fitrpg-export" || !o.docs) return toast("That doesn't look like a Brain OS export");
       const added = store.importDocs(o.docs); $("#imp").value = ""; toast(`Imported ${added} entries`); settings();
     }
-    if (k === "lock") { await store.forgetKey(); location.reload(); }
-    if (k === "forget") { if (!confirm("Remove the saved key, token and cached data from this device? Your data on GitHub is untouched.")) return; await store.forgetKey(); store.token.clear(); localStorage.removeItem("fr-cache"); location.reload(); }
+    if (k === "signout") { await store.syncNow().catch(() => { }); store.clearLocal(); await store.auth.signOut(); location.reload(); }
     return;
   }
   const d = e.target.closest("[data-dock]"); if (d) {

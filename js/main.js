@@ -60,16 +60,6 @@ document.addEventListener("submit", async e => {
     } catch (err) { authView(mode, /Invalid login/i.test(err.message) ? "Wrong email or password." : /confirm/i.test(err.message) ? "Confirm your email first (check your inbox)." : err.message || "Something went wrong."); }
     return;
   }
-  if (e.target.id === "legF") {
-    e.preventDefault(); const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "Decrypting…";
-    try {
-      const L = await import("./legacy.js"), meta = await L.loadMeta(); if (!meta) throw new Error("No old data found");
-      const key = await L.unlock(meta, $("#legpw").value), f = await L.getFile(L.FILE), docs = await L.open(key, f.text), map = {};
-      for (const [p, v] of Object.entries(docs)) map[p] = v.d;
-      const n = store.importDocs(map); toast(`Imported ${n} entries`); settings();
-    } catch (err) { toast(err.code === "bad_password" ? "Wrong old password" : "Couldn't import: " + (err.message || "error")); btn.disabled = false; btn.textContent = "Import old data"; }
-    return;
-  }
   if (view === "program") { program.onSubmit(e); return; }
   if (train && view === "train" && train.onSubmit) train.onSubmit(e);
 });
@@ -102,8 +92,6 @@ function settings() {
     <textarea id="imp" rows="4" placeholder="Paste here"></textarea><div class="acts"><button class="btn pri" data-a="import">Import</button></div></div>
   <div class="card"><h2><span>Theme</span></h2><div class="chips cwrap">${[["telemetry", "Telemetry"], ["telemetry-light", "Telemetry Light"], ["glass", "Liquid Glass"], ["glass-light", "Glass Light"]].map(([k, l]) => `<button class="chipb ${document.documentElement.dataset.skin === k ? "on" : ""}" data-theme-pick="${k}">${l}</button>`).join("")}</div></div>
   <div class="card"><h2><span>Accent colour</span></h2><div class="accents">${ACCENTS.map(([k, l, c]) => `<button class="acc ${(localStorage.getItem("il-accent") || "") === k ? "on" : ""}" data-accent="${k}" aria-label="${l}" title="${l}"><i style="background:${c || "conic-gradient(#ff5a1f 0 25%,#2f7bff 0 50%,#12b5a6 0 75%,#8b5cf6 0)"}"></i><span>${l}</span></button>`).join("")}</div></div>
-  <div class="card"><h2><span>Bring in old data</span></h2><div class="note small">Your log from the old password-encrypted version (before accounts). Enter that old password once; entries you already have are kept.</div>
-    <form id="legF" class="gform"><input id="legpw" type="password" placeholder="Old Iron Ledger password" autocomplete="off" required><button class="btn">Import old data</button></form></div>
   <div class="card"><h2><span>Account</span></h2><div class="acts"><button class="btn" data-a="signout">Sign out</button></div></div>
   <div class="note small" style="text-align:center;margin:18px 0 120px">Your training log is private to your account (Supabase, Sydney).</div>`;
 }

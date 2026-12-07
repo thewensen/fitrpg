@@ -16,22 +16,22 @@ const main = $("#app");
 function screen(html) { main.innerHTML = `<div class="gate">${html}</div>`; document.body.classList.remove("hasdock"); }
 const tokenField = () => store.token.get() ? "" : `<label class="lbl">GitHub token</label><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…" required>
   <div class="note small">A fine-grained token with <b>Contents: Read and write</b> on <b>${esc(store.REPO)}</b> only. Saved on this device, never uploaded.</div>`;
-function gateHead(t, s) { return `<div class="brand"><div class="logo">⚔️</div><h1>${t}</h1><p>${s}</p></div>`; }
+function gateHead(t, s) { return `<div class="brand"><img class="logo" src="logo.svg" alt="" width="88" height="88"><h1>${t}</h1><p>${s}</p></div>`; }
 
 async function boot() {
-  screen(gateHead("FitRPG", "Opening…"));
+  screen(gateHead("Iron Ledger", "Opening…"));
   try { meta = await store.loadMeta(); } catch { meta = undefined; }
   const remembered = await store.recallKey();
   if (meta === undefined) {
     if (remembered) return enter(remembered); // offline but this device is unlocked
-    return screen(gateHead("FitRPG", "Can't reach GitHub. Check your connection.") + `<button class="btn pri" id="retry">Try again</button>`);
+    return screen(gateHead("Iron Ledger", "Can't reach GitHub. Check your connection.") + `<button class="btn pri" id="retry">Try again</button>`);
   }
   if (!meta) return setupView();
   if (remembered && await store.keyMatches(meta, remembered)) return enter(remembered);
   unlockView();
 }
 function setupView(msg = "") {
-  screen(gateHead("Set up FitRPG", "Choose the password that encrypts your training data. You'll need it on each new device.") + `
+  screen(gateHead("Set up Iron Ledger", "Choose the password that encrypts your training data. You'll need it on each new device.") + `
   <form id="setupF" class="gform">${tokenField()}
     <label class="lbl">New password</label><input id="pw1" type="password" autocomplete="new-password" minlength="12" required placeholder="At least 12 characters">
     <label class="lbl">Repeat password</label><input id="pw2" type="password" autocomplete="new-password" required>
@@ -39,7 +39,7 @@ function setupView(msg = "") {
     <div class="err">${esc(msg)}</div><button class="btn pri wide">Create encrypted storage</button></form>`);
 }
 function unlockView(msg = "") {
-  screen(gateHead("FitRPG", "Locked") + `<form id="unlockF" class="gform">${meta && meta.tok ? "" : tokenField()}
+  screen(gateHead("Iron Ledger", "Locked") + `<form id="unlockF" class="gform">${meta && meta.tok ? "" : tokenField()}
     <label class="lbl">Password</label><input id="pw" type="password" autocomplete="current-password" required autofocus>
     <label class="chk"><input type="checkbox" id="rem" checked> Keep this device unlocked</label>
     <div class="err">${esc(msg)}</div><button class="btn pri wide">Unlock</button></form>`);

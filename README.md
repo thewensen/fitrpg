@@ -1,4 +1,4 @@
-# FitRPG
+# Iron Ledger (repo: fitrpg)
 
 A standalone, password-protected version of the Train app from Brain OS: workout logger, rest timer,
 run/walk intervals, XP, quests and bosses, progress charts and log.

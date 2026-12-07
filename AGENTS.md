@@ -1,4 +1,4 @@
-# FitRPG — notes for agents
+# Iron Ledger (fitrpg repo) — notes for agents
 
 Static site served by GitHub Pages from `main` (root). Plain ES modules, no build, no npm.
 

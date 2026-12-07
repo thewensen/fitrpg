@@ -11,6 +11,17 @@ const ICON = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
 };
 const STATUS = { idle: ["", ""], syncing: ["Syncing…", "busy"], synced: ["Synced", "ok"], pending: ["Saving…", "busy"], offline: ["Offline", "warn"], "offline-pending": ["Offline · will sync", "warn"], error: ["Sync failed · retrying", "bad"], auth: ["GitHub token needed", "bad"] };
+// Accent colour: overrides the theme's own accent ("" = theme default)
+const ACCENTS = [["", "Theme", ""], ["lava", "Lava", "#ff5a1f"], ["red", "Racing red", "#e10600"], ["gold", "Gold", "#e0a526"], ["volt", "Volt", "#c6f432"], ["teal", "Teal", "#12b5a6"], ["blue", "Electric", "#2f7bff"], ["violet", "Violet", "#8b5cf6"], ["pink", "Pink", "#ff4f8b"]];
+function applyAccent() {
+  const r = document.documentElement, k = localStorage.getItem("il-accent") || "", a = ACCENTS.find(x => x[0] === k);
+  for (const v of ["--tint", "--fill", "--on-fill", "--on-tint", "--thumb"]) r.style.removeProperty(v);
+  if (!a || !a[2]) return;
+  const h = a[2], n = parseInt(h.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255, on = lum > 0.6 ? "#0a0b0d" : "#ffffff";
+  r.style.setProperty("--tint", h, "important"); r.style.setProperty("--fill", h, "important"); r.style.setProperty("--thumb", h, "important");
+  r.style.setProperty("--on-fill", on, "important"); r.style.setProperty("--on-tint", on, "important");
+}
+applyAccent();
 let train = null, meta = null, view = "train", curKey = null;
 const main = $("#app");
 
@@ -94,13 +105,15 @@ function settings() {
   <div class="card"><h2><span>Import from Brain OS</span></h2><div class="note small">In Brain OS, open Settings and tap <b>Copy training data for FitRPG</b>, then paste here. Existing entries are kept; only missing ones are added.</div>
     <textarea id="imp" rows="4" placeholder="Paste here"></textarea><div class="acts"><button class="btn pri" data-a="import">Import</button></div></div>
   <div class="card"><h2><span>Theme</span></h2><div class="chips cwrap">${[["telemetry", "Telemetry"], ["telemetry-light", "Telemetry Light"], ["glass", "Liquid Glass"], ["glass-light", "Glass Light"]].map(([k, l]) => `<button class="chipb ${document.documentElement.dataset.skin === k ? "on" : ""}" data-theme-pick="${k}">${l}</button>`).join("")}</div></div>
+  <div class="card"><h2><span>Accent colour</span></h2><div class="accents">${ACCENTS.map(([k, l, c]) => `<button class="acc ${(localStorage.getItem("il-accent") || "") === k ? "on" : ""}" data-accent="${k}" aria-label="${l}" title="${l}"><i style="background:${c || "conic-gradient(#ff5a1f 0 25%,#2f7bff 0 50%,#12b5a6 0 75%,#8b5cf6 0)"}"></i><span>${l}</span></button>`).join("")}</div></div>
   <div class="card"><h2><span>This device</span></h2>
     <form id="tokF" class="gform"><label class="lbl">GitHub token ${store.token.get() ? "(saved)" : "(missing)"}</label><input id="tok2" type="password" placeholder="Replace token" autocomplete="off"><button class="btn">Save token</button></form>
     <div class="acts"><button class="btn" data-a="lock">Lock</button><button class="btn" data-a="forget">Forget this device</button></div></div>
   <div class="note small" style="text-align:center;margin:18px 0 120px">Your data is encrypted on this phone before it reaches GitHub. The app's code is public; your training log is not.</div>`;
 }
 document.addEventListener("click", async e => {
-  const tp = e.target.closest("[data-theme-pick]"); if (tp) { document.documentElement.dataset.skin = tp.dataset.themePick; document.documentElement.style.colorScheme = /light$/.test(tp.dataset.themePick) ? "light" : "dark"; try { localStorage.setItem("il-theme", tp.dataset.themePick); } catch { } settings(); return; }
+  const ac = e.target.closest("[data-accent]"); if (ac) { try { localStorage.setItem("il-accent", ac.dataset.accent); } catch { } applyAccent(); settings(); return; }
+  const tp = e.target.closest("[data-theme-pick]"); if (tp) { document.documentElement.dataset.skin = tp.dataset.themePick; document.documentElement.style.colorScheme = /light$/.test(tp.dataset.themePick) ? "light" : "dark"; applyAccent(); try { localStorage.setItem("il-theme", tp.dataset.themePick); } catch { } settings(); return; }
   const a = e.target.closest("[data-a]"); if (a) {
     const k = a.dataset.a;
     if (k === "sync") { await store.syncNow(); toast("Synced"); }

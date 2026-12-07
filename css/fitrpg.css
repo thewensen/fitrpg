@@ -1,0 +1,13 @@
+/* FitRPG additions on top of the Brain OS styles */
+body:not(.hasdock) #dock{display:none}
+.gate{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px 20px calc(40px + env(safe-area-inset-bottom));max-width:440px;margin:0 auto}
+.gate .brand{text-align:center;margin-bottom:22px}.gate .logo{font-size:52px}.gate h1{font-size:32px;margin:8px 0 6px}.gate p{color:var(--text-2);margin:0;line-height:1.4}
+.gform{display:flex;flex-direction:column;gap:8px}
+.gform input[type=password],.gform input[type=text],#imp{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:13px 14px;border-radius:14px;border:0;background:var(--pane-2,#2c2c2e);color:var(--text)}
+#imp{margin:8px 0;resize:vertical;min-height:90px}
+.gform .chk{display:flex;gap:8px;align-items:center;margin:6px 0;color:var(--text-2)}
+.gform .err{color:#ff6b5e;min-height:18px;font-size:14px}
+.gform .btn.wide{width:100%;min-height:50px;font-size:17px}
+.sync{font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--pane-2)}
+.sync.ok{color:#30d158}.sync.busy{color:var(--tint)}.sync.warn{color:#ffd60a}.sync.bad{color:#ff6b5e}
+main{padding:calc(8px + env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto}

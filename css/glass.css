@@ -1,0 +1,372 @@
+/* Brain OS — Liquid Glass. Single source of truth for both appearances.
+   Spec: "Brain OS — Liquid Glass Design Guidelines" (claude.ai doc).
+   Injected into the shell, Train and Tasks. Do not add per-app styling here. */
+
+/* ---------- 1. Tokens ---------- */
+html[data-skin=glass]{
+  --bg:#000!important;
+  --wall:radial-gradient(80% 50% at 85% 0%,rgba(10,132,255,.35),transparent 70%),radial-gradient(70% 50% at 0% 100%,rgba(191,90,242,.30),transparent 70%),radial-gradient(60% 40% at 100% 85%,rgba(255,159,10,.18),transparent 70%);
+  --pane:#1c1c1e;--pane-2:#2c2c2e;--control:rgba(118,118,128,.24);--chrome:rgba(44,44,46,.55);
+  --edge:rgba(255,255,255,.10);--sep:rgba(84,84,88,.65);--hi:rgba(255,255,255,.28);
+  --text:#fff!important;--text-2:rgba(235,235,245,.6);--text-3:rgba(235,235,245,.3);
+  --tint:#0a84ff;--on-tint:#fff;--fill:#0a84ff;--on-fill:#fff;--thumb:#636366;
+  --good:#30d158!important;--warn:#ff9f0a!important;--bad:#ff453a!important;--info:#64d2ff;
+  --e1:none;--e2:inset 0 .5px 0 var(--hi),inset 0 -.5px 0 rgba(255,255,255,.06),0 10px 30px rgba(0,0,0,.5);
+  --scrim:rgba(0,0,0,.4);color-scheme:dark}
+html[data-skin=glass-light]{
+  --bg:#f2f2f7!important;
+  --wall:radial-gradient(80% 50% at 85% 0%,rgba(0,122,255,.28),transparent 70%),radial-gradient(70% 50% at 0% 100%,rgba(175,82,222,.24),transparent 70%),radial-gradient(60% 40% at 100% 85%,rgba(255,149,0,.18),transparent 70%);
+  --pane:#fff;--pane-2:#f2f2f7;--control:rgba(118,118,128,.12);--chrome:rgba(255,255,255,.62);
+  --edge:rgba(0,0,0,.06);--sep:rgba(60,60,67,.29);--hi:rgba(255,255,255,.95);
+  --text:#000!important;--text-2:rgba(60,60,67,.72);--text-3:rgba(60,60,67,.3);
+  --tint:#007aff;--on-tint:#fff;--fill:#007aff;--on-fill:#fff;--thumb:#fff;
+  --good:#248a3d!important;--warn:#c93400!important;--bad:#d70015!important;--info:#0071a4;
+  --e1:none;--e2:inset 0 .5px 0 var(--hi),0 8px 30px rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.06);
+  --scrim:rgba(0,0,0,.2);color-scheme:light}
+html[data-skin]{
+  /* legacy aliases used by module code: --accent = primary fill, --accent2 = brand gold */
+  --panel:var(--pane)!important;--panel2:var(--control)!important;--ink:var(--edge)!important;--line:var(--sep)!important;
+  --muted:var(--text-2)!important;--accent:var(--fill)!important;--accent2:var(--tint)!important;--gold:var(--tint);--on:var(--on-fill)!important;--tc:var(--text)!important;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif!important;
+  --head:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",system-ui,sans-serif!important;
+  --mono:var(--font)!important;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;--s8:32px;
+  --r-xs:8px;--r-sm:12px;--r-md:999px;--r-lg:26px;--r-xl:34px;--r-pill:999px;
+  --blur:blur(24px) saturate(190%);--ease:cubic-bezier(.2,.8,.2,1);
+  --t-train:#ff9f0a;--t-tasks:#0a84ff;--t-learn:#30d158;--t-mandarin:#ff453a;--t-career:#bf5af2;--t-baby:#ff8fb1;--t-more:#8e8e93;--t-home:#8e8e93}
+
+/* ---------- 2. Base ---------- */
+html[data-skin]{background:var(--bg)!important}
+html[data-skin]:has(body[data-app=home]){background:var(--wall),var(--bg)!important;background-attachment:fixed!important}
+html[data-skin] body{background:transparent!important;color:var(--text)!important;font:400 17px/1.3 var(--font)!important;letter-spacing:-.022em;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;letter-spacing:0}
+html[data-skin] body::before,html[data-skin] body::after{background-image:none!important}
+html[data-skin] :is(button,input,select,textarea){font-family:var(--font)!important}
+html[data-skin] a{color:inherit}
+html[data-skin] :is(.muted,.sub,.note,.small,.meta,.empty){color:var(--text-2)!important}
+html[data-skin] .err{color:var(--bad)!important}
+html[data-skin] :focus-visible{outline:2px solid var(--tint)!important;outline-offset:2px}
+
+/* ---------- 3. Type scale ---------- */
+html[data-skin] h1{font:700 34px/41px var(--head)!important;letter-spacing:.01em!important;text-transform:none!important;color:var(--text)!important;text-shadow:none!important;margin:0}
+html[data-skin] :is(h2,.group,.thead h2){font:700 22px/28px var(--head)!important;letter-spacing:-.02em!important;text-transform:none!important;color:var(--text)!important;text-shadow:none!important}
+html[data-skin] :is(h3,.next .t,.drip .t,.quiz .qq,.sheet h3){font:600 17px/22px var(--head)!important;letter-spacing:-.022em!important;text-transform:none!important;color:var(--text)!important}
+html[data-skin] :is(.lbl,.k,.eyebrow){font:400 13px/18px var(--font)!important;letter-spacing:-.006em!important;text-transform:uppercase!important;color:var(--text-2)!important}
+html[data-skin] :is(.next .k,.drip .k){color:var(--tint)!important}
+html[data-skin] :is(.sub,header.top .sub){font:400 15px/20px var(--font)!important}
+html[data-skin] :is(.note,.small,.meta){font-size:13px!important;line-height:18px!important}
+html[data-skin] :is(h1,h2,h3) .ic{color:var(--tint)!important}
+
+/* ---------- 4. Materials ---------- */
+/* Pane: cards, sheets */
+html[data-skin] :is(.card,.task,.tcard,.brief,.baby,.dcard,.done-card,.rsbox,.lcard,.rlist,.banner){
+  background:var(--pane)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  border:0!important;border-radius:var(--r-lg)!important;box-shadow:var(--e1)!important;color:var(--text)!important}
+html[data-skin] :is(.card,.task,.tcard,.brief,.baby,.dcard,.done-card,.rsbox,.lcard){padding:16px!important;margin:0 0 12px!important}
+/* no card inside a card */
+html[data-skin] :is(.card,.task,.tcard,.lcard) :is(.card,.lcard,.quest,.task){background:transparent!important;border:0!important;border-top:.5px solid var(--sep)!important;border-radius:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:12px 0!important;margin:0!important}
+html[data-skin] :is(.card,.task,.tcard,.lcard) :is(.card,.lcard,.quest,.task):first-child{border-top:0!important;padding-top:0!important}
+html[data-skin] .card h2{margin:0 0 12px!important}
+html[data-skin] .card h2 :is(a,button){font:400 15px/20px var(--font)!important;color:var(--tint)!important;text-decoration:none;letter-spacing:0!important;text-transform:none!important}
+html[data-skin] .next{background:var(--pane)!important}
+/* Chrome: sheet, toast */
+html[data-skin] .sheet{background:var(--scrim)!important}
+html[data-skin] .sheet .pane{background:var(--chrome)!important;-webkit-backdrop-filter:var(--blur)!important;backdrop-filter:var(--blur)!important;border:.5px solid var(--edge)!important;border-bottom:0!important;border-radius:var(--r-xl) var(--r-xl) 0 0!important;box-shadow:var(--e2)!important;padding:20px 20px calc(20px + env(safe-area-inset-bottom))!important;position:relative}
+html[data-skin] .sheet .pane::before{content:"";position:absolute;top:7px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--text-3)}
+html[data-skin] .toast{background:var(--chrome)!important;color:var(--text)!important;-webkit-backdrop-filter:var(--blur)!important;backdrop-filter:var(--blur)!important;border:.5px solid var(--edge)!important;border-radius:var(--r-pill)!important;box-shadow:var(--e2)!important;font:600 15px/20px var(--font)!important;padding:12px 18px!important;text-shadow:none!important}
+html[data-skin] .banner{background:color-mix(in srgb,var(--bad) 14%,var(--pane))!important;border-color:color-mix(in srgb,var(--bad) 45%,transparent)!important;padding:14px 16px!important;margin:0 0 12px!important}
+html[data-skin] .banner b{color:var(--bad)!important;font:600 17px/22px var(--head)}
+
+/* ---------- 5. Buttons ---------- */
+html[data-skin] :is(.btn,.primary,.ghost,.opt,.back,.chipb,.segb){transition:transform .15s ease-out,background-color .15s}
+html[data-skin] :is(.btn,.ghost,button.primary,a.primary){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:50px!important;padding:0 22px!important;border-radius:var(--r-md)!important;
+  background:var(--control)!important;color:var(--tint)!important;border:0!important;box-shadow:none!important;
+  font:600 17px/1 var(--font)!important;letter-spacing:0!important;text-transform:none!important;text-shadow:none!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);white-space:nowrap;text-decoration:none}
+html[data-skin] :is(.btn.pri,.btn.primary,button.primary,a.primary,.btn.sel,.script h2 button){background:var(--fill)!important;color:var(--on-fill)!important;border-color:transparent!important}
+html[data-skin] :is(.btn.danger,.btn.bad,.btn.cancel){color:var(--bad)!important}
+html[data-skin] :is(.btn.sm,.btn.small,.mini-acts .btn,.actions .btn){min-height:34px!important;padding:0 14px!important;font-size:15px!important}
+html[data-skin] :is(.btn,.primary,.ghost,.opt,.chipb,.segb,.chip):active{transform:scale(.97)}
+html[data-skin] :is(.btn,.primary,.ghost):disabled{opacity:.4}
+html[data-skin] .back{background:none!important;border:0!important;box-shadow:none!important;color:var(--tint)!important;font:400 17px/1 var(--font)!important;min-height:44px!important;padding:0!important}
+html[data-skin] .fresh{color:var(--tint)!important;font:400 14px/1 var(--font)!important;min-height:36px}
+/* header icon buttons */
+html[data-skin] :is(.capbtn,.hbtn){width:44px!important;height:44px!important;border-radius:50%!important;background:var(--chrome)!important;-webkit-backdrop-filter:var(--blur)!important;backdrop-filter:var(--blur)!important;color:var(--text)!important;border:0!important;box-shadow:var(--e2)!important;font:400 24px/1 var(--font)!important;display:grid!important;place-items:center;padding:0 0 2px!important}
+/* quiz options */
+html[data-skin] .opt{background:var(--pane-2)!important;border:1px solid transparent!important;border-radius:16px!important;color:var(--text)!important;font:400 17px/22px var(--font)!important;padding:12px 14px!important;box-shadow:none!important;text-transform:none!important}
+html[data-skin] .opt.right{background:color-mix(in srgb,var(--good) 18%,var(--control))!important;border-color:var(--good)!important}
+html[data-skin] .opt.wrong{background:color-mix(in srgb,var(--bad) 16%,var(--control))!important;border-color:var(--bad)!important}
+
+/* ---------- 6. Segmented control (all sub-navigation) ---------- */
+html[data-skin] :is(.segbar,.tabbar,nav#nav,.seg,.rseg,.rc-seg,.tabs.kind,.modeseg){display:flex!important;gap:2px!important;padding:3px!important;margin:0 0 16px!important;border-radius:var(--r-pill)!important;background:var(--control)!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:var(--blur)!important;backdrop-filter:var(--blur)!important;overflow-x:auto;scrollbar-width:none}
+html[data-skin] :is(.segbar,.tabbar,nav#nav,.seg,.rseg,.rc-seg,.tabs.kind,.modeseg)::-webkit-scrollbar{display:none}
+html[data-skin] :is(.segb,.tabbar button,nav#nav button,nav#nav .tab,.seg button,.rseg button,.rc-seg button,.tabs.kind button,.modeseg button){flex:1 0 auto!important;min-height:30px!important;height:auto!important;padding:5px 12px!important;border-radius:var(--r-pill)!important;background:transparent!important;border:0!important;box-shadow:none!important;color:var(--text)!important;font:500 14px/20px var(--font)!important;letter-spacing:-.01em!important;text-transform:none!important;text-shadow:none!important;flex-direction:row!important;gap:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-skin] :is(.segb,.tabbar button,nav#nav button,nav#nav .tab,.seg button,.rseg button,.rc-seg button,.tabs.kind button,.modeseg button) :is(svg,.ic){display:none!important}
+html[data-skin] :is(.segb.on,.tabbar button.on,nav#nav button.on,nav#nav .tab.on,.seg button.on,.rseg button.on,.rc-seg button.on,.seg button.sel,.rseg button.sel,.tabs.kind button.on,.modeseg button.on){background:var(--thumb)!important;color:var(--text)!important;font-weight:600!important;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)!important}
+
+/* ---------- 7. Chips and tags ---------- */
+html[data-skin] :is(.chip,.chipb,.lchip,.xchips button,.qchips button,#tabs button){clip-path:none!important;min-height:32px!important;padding:0 14px!important;border-radius:var(--r-pill)!important;background:var(--control)!important;color:var(--text)!important;border:0!important;box-shadow:none!important;font:500 15px/32px var(--font)!important;letter-spacing:0!important;text-transform:none!important;display:inline-flex;align-items:center;gap:4px}
+html[data-skin] :is(.chip.on,.chip.pr,.chip.sel,.chipb.on,.lchip.on,.xchips button.on,.qchips button.on,#tabs button.on){background:var(--tint)!important;color:var(--on-tint)!important;border-color:transparent!important}
+html[data-skin] :is(.lvl,.tag){height:22px;padding:0 8px!important;border-radius:var(--r-pill)!important;background:color-mix(in srgb,var(--tint) 18%,transparent)!important;color:var(--tint)!important;border:0!important;font:600 12px/22px var(--font)!important;letter-spacing:0!important;transform:none!important;box-shadow:none!important;display:inline-block}
+
+/* ---------- 8. Rows, stats, progress ---------- */
+html[data-skin] .row{min-height:52px;padding:12px 0!important;border-top:.5px solid var(--sep)!important}
+html[data-skin] :is(.task,.tcard,.card,.lcard)>.row:first-child,html[data-skin] :is(.card h2+.row,.card>.row:first-of-type,.card h2+button.row,.card>button.row:first-of-type){border-top:0!important}
+html[data-skin] .row .l b{font:400 17px/22px var(--font)!important}
+html[data-skin] .row .l span,html[data-skin] .row .r{font:400 15px/20px var(--font)!important;color:var(--text-2)!important}
+html[data-skin] .row .r.over{color:var(--bad)!important;font-weight:600!important}
+html[data-skin] .row .r.ok{color:var(--good)!important;font-weight:600!important}
+html[data-skin] .stats{gap:8px!important}
+html[data-skin] :is(.stat,.mini){background:var(--pane)!important;border:0!important;border-radius:16px!important;padding:12px!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-skin] :is(.stat b,.stat .n,.mini .n){font:700 28px/34px var(--head)!important;letter-spacing:.01em!important;color:var(--text)!important}
+html[data-skin] :is(.stat span,.stat em,.mini span){font:400 13px/18px var(--font)!important;color:var(--text-2)!important;font-style:normal}
+html[data-skin] :is(.xpbar,.bar,.prog):not(b):not(span):not(em){height:6px!important;border-radius:var(--r-pill)!important;background:var(--control)!important;border:0!important;box-shadow:none!important;overflow:hidden;padding:0!important}
+html[data-skin] :is(.xpbar,.bar,.prog):not(b):not(span):not(em)>:is(i,span,div){height:100%;border-radius:var(--r-pill)!important;background:var(--tint)!important;transition:width .3s var(--ease)}
+
+/* ---------- 9. Inputs ---------- */
+html[data-skin] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea){min-height:44px;padding:0 14px!important;border-radius:12px!important;background:var(--control)!important;color:var(--text)!important;border:0!important;box-shadow:none!important;font:400 17px/22px var(--font)!important;letter-spacing:0!important;text-transform:none!important}
+html[data-skin] textarea{min-height:96px;padding:12px!important}
+html[data-skin] :is(input,select,textarea):focus{outline:2px solid var(--tint)!important;outline-offset:0}
+html[data-skin] ::placeholder{color:var(--text-3)!important}
+
+/* ---------- 10. Skeleton ---------- */
+html[data-skin] .skel{background:var(--pane-2)!important;border-radius:7px!important}
+
+/* ---------- 11. Motion ---------- */
+@media (prefers-reduced-motion:reduce){html[data-skin] *{transition:none!important;animation:none!important}}
+
+/* ---------- 12. Normalisers for module markup ---------- */
+html[data-skin] :is(.segb,.tabbar button,nav#nav button,.tabs button,.chip,.chipb){clip-path:none!important}
+html[data-skin] :is(.tabbar button,nav#nav button,.tabs button) *{font:inherit!important;text-transform:none!important;letter-spacing:0!important;color:inherit!important}
+html[data-skin] #tabs{display:flex!important;gap:8px!important;overflow-x:auto;scrollbar-width:none;background:none!important;border:0!important;padding:0!important;margin:0 0 12px!important;box-shadow:none!important}
+html[data-skin] #tabs button{flex:none!important}
+html[data-skin] #reload{background:none!important;border:0!important;box-shadow:none!important;color:var(--tint)!important;font:400 14px/1 var(--font)!important;text-transform:none!important;letter-spacing:0!important;min-height:36px;padding:0 4px!important}
+html[data-skin] :is(.btn,.chip,button){text-transform:none!important}
+html[data-skin] .modeseg button+button{border-left:0!important}
+html[data-skin] :is(.modeseg,.segbar,.tabs.kind) .n{opacity:.6;margin-left:4px;font:inherit!important}
+/* Screen header: sits on the wallpaper, scrolls with content (spec: Screen header) */
+html[data-skin] body>header{position:static!important;background:transparent!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:20px 16px 4px!important}
+html[data-skin] .stats{margin:0 0 12px!important}html[data-skin] .card .stats{margin:8px 0 0!important}
+html[data-skin] b.prog{font:600 14px/19px var(--font)!important;color:var(--text-2)!important}html[data-skin] b.prog.ok{color:var(--good)!important}
+/* Train heat map: keep the body silhouette visible on light panes */
+html[data-skin=glass-light] .body svg g[fill^="url"]{fill:rgba(60,60,67,.10);stroke:rgba(60,60,67,.28)}
+html[data-skin=glass-light] .body .m{stroke:rgba(255,255,255,.9)}
+html[data-skin] :is(.card,.lcard,.tcard) :is(.stat,.mini){background:var(--pane-2)!important}
+
+/* =====================================================================
+   Nothing themes — see "Brain OS — Nothing Design Guidelines".
+   Same token names as Liquid Glass; finish overrides below.
+   ===================================================================== */
+html[data-skin=nothing]{
+  --bg:#000!important;--dot:rgba(255,255,255,.24);
+  --pane:#0e0e0e;--pane-2:#1a1a1a;--control:#1a1a1a;--chrome:#111;
+  --edge:rgba(255,255,255,.16);--sep:rgba(255,255,255,.12);--hi:transparent;
+  --text:#fff!important;--text-2:rgba(255,255,255,.62);--text-3:rgba(255,255,255,.32);
+  --tint:#d71921;--on-tint:#fff;--fill:#fff;--on-fill:#000;--thumb:#fff;
+  --good:#fff!important;--warn:#ff9f0a!important;--bad:#d71921!important;--info:#fff;
+  --scrim:rgba(0,0,0,.6);color-scheme:dark}
+html[data-skin=nothing-light]{
+  --bg:#f2f2f2!important;--dot:rgba(0,0,0,.10);
+  --pane:#fff;--pane-2:#f2f2f2;--control:#eaeaea;--chrome:#fff;
+  --edge:rgba(0,0,0,.14);--sep:rgba(0,0,0,.10);--hi:transparent;
+  --text:#000!important;--text-2:rgba(0,0,0,.62);--text-3:rgba(0,0,0,.32);
+  --tint:#d71921;--on-tint:#fff;--fill:#000;--on-fill:#fff;--thumb:#000;
+  --good:#000!important;--warn:#b35c00!important;--bad:#d71921!important;--info:#000;
+  --scrim:rgba(0,0,0,.3);color-scheme:light}
+html[data-skin^=nothing]{
+  --font:"Space Grotesk",-apple-system,system-ui,sans-serif!important;--head:"Space Grotesk",-apple-system,system-ui,sans-serif!important;
+  --mono:"Space Mono",ui-monospace,monospace!important;--dotf:"Doto","Space Mono",ui-monospace,monospace;
+  --e1:none;--e2:none;--blur:none;--r-lg:16px;--r-xl:24px;
+  --t-train:var(--text);--t-tasks:var(--text);--t-learn:var(--text);--t-mandarin:var(--text);--t-career:var(--text);--t-baby:var(--text);--t-more:var(--text)}
+html[data-skin^=nothing],html[data-skin^=nothing]:has(body[data-app=home]){background:radial-gradient(circle,var(--dot) 1.3px,transparent 1.7px) 0 0/14px 14px,var(--bg)!important;background-attachment:scroll!important}
+html[data-skin^=nothing] body{letter-spacing:0!important;font-size:16px!important}
+
+/* type */
+html[data-skin^=nothing] h1{font:600 32px/38px var(--head)!important;letter-spacing:-.01em!important}
+html[data-skin^=nothing] :is(h2,.group,.thead h2){font:600 20px/26px var(--head)!important;letter-spacing:-.01em!important}
+html[data-skin^=nothing] :is(h3,.next .t,.drip .t,.quiz .qq,.sheet h3){font:500 17px/22px var(--head)!important;letter-spacing:0!important}
+html[data-skin^=nothing] :is(.lbl,.k,.eyebrow,.next .k,.drip .k,.date,.tag,.lvl,.cnt,.toast,.chipb span){font-family:var(--mono)!important;text-transform:uppercase!important;letter-spacing:.08em!important}
+html[data-skin^=nothing] :is(.lbl,.k,.eyebrow,.date){font-size:11px!important;line-height:14px!important}
+html[data-skin^=nothing] :is(.next .k,.drip .k){color:var(--tint)!important}
+html[data-skin^=nothing] :is(.clock,.stat b,.mini .n,.rest b,.stepper b,.badge,.xpstrip .lvl){font-family:var(--dotf)!important;font-weight:900!important;letter-spacing:.02em!important}
+html[data-skin^=nothing] .clock{font-size:76px!important;line-height:80px!important}
+html[data-skin^=nothing] .stat b{font-size:34px!important;line-height:38px!important}
+html[data-skin^=nothing] .row .l b{font:500 17px/22px var(--font)!important}
+html[data-skin^=nothing] .card h2 :is(a,button){color:var(--tint)!important}
+
+/* surfaces: solid, 1px borders, no shadow */
+html[data-skin^=nothing] :is(.card,.task,.tcard,.brief,.baby,.dcard,.done-card,.rsbox,.lcard,.rlist,.banner){border:1px solid var(--edge)!important;box-shadow:none!important;border-radius:16px!important}
+html[data-skin^=nothing] .banner{background:var(--pane)!important;border-color:var(--bad)!important}
+html[data-skin^=nothing] :is(.stat,.mini,.trophy){background:var(--pane-2)!important;border:1px solid var(--edge)!important;border-radius:10px!important}
+html[data-skin^=nothing] .row{border-top:1px dashed var(--sep)!important}
+html[data-skin^=nothing] :is(.task,.tcard,.card,.lcard)>.row:first-child,html[data-skin^=nothing] :is(.card h2+.row,.card>.row:first-of-type,.card h2+button.row,.card>button.row:first-of-type){border-top:0!important}
+html[data-skin^=nothing] .trow{border-top:1px dashed var(--sep)}html[data-skin^=nothing] .card h2+.trow{border-top:0}
+
+/* buttons */
+html[data-skin^=nothing] :is(.btn,.ghost,button.primary,a.primary){min-height:48px!important;border-radius:999px!important;background:transparent!important;color:var(--text)!important;border:1px solid var(--edge)!important;font:500 15px/1 var(--font)!important;transition:none!important}
+html[data-skin^=nothing] :is(.btn.pri,.btn.primary,button.primary,a.primary,.btn.sel,.script h2 button){background:var(--fill)!important;color:var(--on-fill)!important;border-color:var(--fill)!important}
+html[data-skin^=nothing] :is(.btn.danger,.btn.bad,.btn.cancel){color:var(--bad)!important}
+html[data-skin^=nothing] :is(.btn.sm,.btn.small,.mini-acts .btn,.actions .btn){min-height:36px!important}
+html[data-skin^=nothing] :is(.btn,.primary,.ghost,.chipb,.segb,.chip,.opt):active{transform:none!important;background:var(--text)!important;color:var(--bg)!important}
+html[data-skin^=nothing] :is(.capbtn,.hbtn){background:var(--pane)!important;border:1px solid var(--edge)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-skin^=nothing] .opt{background:var(--pane)!important;border:1px solid var(--edge)!important;border-radius:12px!important}
+
+/* segmented + chips */
+html[data-skin^=nothing] :is(.segbar,.tabbar,nav#nav,.seg,.rseg,.rc-seg,.tabs.kind,.modeseg){background:transparent!important;border:1px solid var(--edge)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-skin^=nothing] :is(.segb,.tabbar button,nav#nav button,nav#nav .tab,.seg button,.rseg button,.rc-seg button,.tabs.kind button,.modeseg button){color:var(--text-2)!important;font:500 14px/20px var(--font)!important}
+html[data-skin^=nothing] :is(.segb.on,.tabbar button.on,nav#nav button.on,nav#nav .tab.on,.seg button.on,.rseg button.on,.rc-seg button.on,.seg button.sel,.rseg button.sel,.tabs.kind button.on,.modeseg button.on){background:var(--fill)!important;color:var(--on-fill)!important;box-shadow:none!important}
+html[data-skin^=nothing] :is(.chip,.chipb,.lchip,.xchips button,.qchips button,#tabs button){background:transparent!important;border:1px solid var(--edge)!important;font:500 14px/30px var(--font)!important}
+html[data-skin^=nothing] :is(.chip.on,.chip.pr,.chip.sel,.chipb.on,.lchip.on,.xchips button.on,.qchips button.on,#tabs button.on){background:var(--fill)!important;color:var(--on-fill)!important;border-color:var(--fill)!important}
+html[data-skin^=nothing] .chipb.inr:not(.on){box-shadow:none!important;border-color:var(--text-2)!important}
+
+/* tags */
+html[data-skin^=nothing] .tag{background:transparent!important;border:1px solid var(--edge)!important;color:var(--text-2)!important;font-size:11px!important;height:22px;line-height:20px!important}
+html[data-skin^=nothing] .tag.t-bad{border-color:var(--bad)!important;color:var(--bad)!important;background:transparent!important}
+html[data-skin^=nothing] .tag.t-warn{border-color:var(--warn)!important;color:var(--warn)!important;background:transparent!important}
+html[data-skin^=nothing] .tag.t-good{background:var(--fill)!important;color:var(--on-fill)!important;border-color:var(--fill)!important}
+html[data-skin^=nothing] .tag.t-info{border-color:var(--tint)!important;color:var(--tint)!important;background:transparent!important}
+html[data-skin^=nothing] .lvl{background:transparent!important;border:1px solid var(--edge)!important;color:var(--text)!important}
+html[data-skin^=nothing] .row .r.ok{color:var(--text)!important}
+
+/* progress: dotted track, solid fill */
+html[data-skin^=nothing] :is(.xpbar,.bar,.prog):not(b):not(span):not(em){background:radial-gradient(circle,var(--text-3) 1px,transparent 1.3px) 0 50%/6px 6px repeat-x!important}
+html[data-skin^=nothing] :is(.xpbar,.bar,.prog):not(b):not(span):not(em)>:is(i,span,div){background:var(--text)!important}
+
+/* inputs */
+html[data-skin^=nothing] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea){background:var(--control)!important;border:1px solid var(--edge)!important;border-radius:10px!important;font:400 16px/22px var(--font)!important}
+html[data-skin^=nothing] :is(input,select,textarea):focus{outline:0!important;border-color:var(--tint)!important}
+
+/* chrome: sheet, toast */
+html[data-skin^=nothing] .sheet .pane{background:var(--chrome)!important;border:0!important;border-top:1px solid var(--edge)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-skin^=nothing] .sheet .pane::before{width:30px!important;height:4px!important;margin-left:-15px!important;background:radial-gradient(circle,var(--text-3) 1.6px,transparent 2px) 0 50%/6px 4px repeat-x!important}
+html[data-skin^=nothing] .toast{background:var(--chrome)!important;border:1px solid var(--edge)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;font-size:12px!important}
+html[data-skin^=nothing] :is(.skel){background:var(--pane-2)!important}
+@media (prefers-reduced-motion:no-preference){html[data-skin^=nothing] main>section.launch{animation-duration:.12s!important;animation-timing-function:linear!important}}
+
+/* =====================================================================
+   Tonal hues for the Liquid Glass themes (trial). One hue drives
+   background, glass, separators and accent; status colours unchanged.
+   ===================================================================== */
+html[data-skin=glass][data-hue=violet]{--bg:#0d0c17!important;--h:150,138,255;--tint:#ada2ff;--fill:#8677ff;--on-fill:#fff;--on-tint:#120f2b;--thumb:#3a3560;
+  --wall:radial-gradient(80% 55% at 85% -5%,rgba(124,104,255,.38),transparent 70%),radial-gradient(70% 50% at -10% 100%,rgba(70,90,255,.28),transparent 70%)}
+html[data-skin=glass][data-hue=champagne]{--bg:#12100c!important;--h:226,196,143;--tint:#e6c992;--fill:#d9b878;--on-fill:#1c1408;--on-tint:#1c1408;--thumb:#4a3f2c;
+  --wall:radial-gradient(80% 55% at 85% -5%,rgba(226,180,110,.30),transparent 70%),radial-gradient(70% 50% at -10% 100%,rgba(180,120,70,.22),transparent 70%)}
+html[data-skin=glass][data-hue=teal]{--bg:#071312!important;--h:96,214,196;--tint:#6fdccb;--fill:#2fb5a3;--on-fill:#03201c;--on-tint:#03201c;--thumb:#1f4a45;
+  --wall:radial-gradient(80% 55% at 85% -5%,rgba(60,200,180,.30),transparent 70%),radial-gradient(70% 50% at -10% 100%,rgba(40,110,200,.24),transparent 70%)}
+html[data-skin=glass][data-hue]:not([data-hue=standard]){--pane:rgba(var(--h),.075);--pane-2:rgba(var(--h),.10);--control:rgba(var(--h),.15);--chrome:color-mix(in srgb,var(--bg) 62%,transparent);
+  --edge:rgba(var(--h),.18);--sep:rgba(var(--h),.16);--text-2:rgba(236,234,255,.64);--text-3:rgba(236,234,255,.34)}
+html[data-skin=glass-light][data-hue=violet]{--bg:#f2f1fb!important;--h:110,96,230;--tint:#5a4be0;--fill:#5a4be0;--on-fill:#fff;
+  --wall:radial-gradient(80% 55% at 85% -5%,rgba(124,104,255,.24),transparent 70%),radial-gradient(70% 50% at -10% 100%,rgba(90,140,255,.18),transparent 70%)}
+html[data-skin=glass-light][data-hue=champagne]{--bg:#f7f3ea!important;--h:170,130,60;--tint:#8f6a26;--fill:#8f6a26;--on-fill:#fff;
+  --wall:radial-gradient(80% 55% at 85% -5%,rgba(230,190,120,.32),transparent 70%),radial-gradient(70% 50% at -10% 100%,rgba(210,150,100,.18),transparent 70%)}
+html[data-skin=glass-light][data-hue=teal]{--bg:#edf6f4!important;--h:20,140,125;--tint:#0f7a6c;--fill:#0f7a6c;--on-fill:#fff;
+  --wall:radial-gradient(80% 55% at 85% -5%,rgba(60,200,180,.22),transparent 70%),radial-gradient(70% 50% at -10% 100%,rgba(70,130,220,.16),transparent 70%)}
+html[data-skin=glass-light][data-hue]:not([data-hue=standard]){--pane:rgba(255,255,255,.66);--pane-2:rgba(var(--h),.07);--control:rgba(var(--h),.10);--chrome:rgba(255,255,255,.6);
+  --edge:rgba(var(--h),.16);--sep:rgba(var(--h),.18)}
+/* glow behind every screen, frosted cards */
+html[data-skin^=glass][data-hue]:not([data-hue=standard]),html[data-skin^=glass][data-hue]:not([data-hue=standard]):has(body[data-app=home]){background:var(--wall),var(--bg)!important;background-attachment:scroll!important}
+html[data-skin^=glass][data-hue]:not([data-hue=standard]) :is(.card,.task,.tcard,.brief,.lcard,.rlist,.banner){-webkit-backdrop-filter:blur(24px) saturate(160%)!important;backdrop-filter:blur(24px) saturate(160%)!important;border:.5px solid var(--edge)!important}
+html[data-skin^=glass][data-hue]:not([data-hue=standard]) .ic{filter:saturate(.85)}
+
+/* ===================================================================
+   Liquid Glass, per Apple HIG (2025): glass ONLY in the functional layer
+   (tab bar, floating buttons, search, sheets, toasts). Content sits on
+   plain grouped backgrounds, edge to edge. Accent colour only on primary
+   actions and the selected tab. Wallpaper only on the Home screen,
+   drawn on a fixed layer so it never repeats in bands.
+   =================================================================== */
+html[data-skin=glass]{--g-bg:rgba(28,28,30,.38);--g-hi:rgba(255,255,255,.30);--g-rim:rgba(255,255,255,.14);--g-low:rgba(255,255,255,.05);--g-sh:0 8px 28px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.3);--g-sel:rgba(255,255,255,.14)}
+html[data-skin=glass-light]{--g-bg:rgba(255,255,255,.42);--g-hi:rgba(255,255,255,.95);--g-rim:rgba(0,0,0,.06);--g-low:rgba(255,255,255,.35);--g-sh:0 8px 28px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.06);--g-sel:rgba(0,0,0,.06)}
+html[data-skin^=glass]{--g-mat:blur(14px) saturate(190%) brightness(1.06)}
+
+/* 1. Background: solid system colour everywhere; wallpaper only on Home, fixed layer */
+html[data-skin^=glass]:not(#x):not(#y){background:var(--bg)!important;background-image:none!important}
+html[data-skin^=glass] body{background:transparent!important}
+html[data-skin^=glass] body[data-app=home]::before{content:"";position:fixed;inset:-10vh 0;z-index:-1;pointer-events:none;background:var(--wall)}
+html[data-skin=glass][data-hue]:not([data-hue=standard]){--wall:radial-gradient(80% 50% at 85% 0%,rgba(var(--h),.32),transparent 70%),radial-gradient(70% 50% at 0% 100%,rgba(var(--h),.16),transparent 70%)}
+html[data-skin=glass-light][data-hue]:not([data-hue=standard]){--wall:radial-gradient(80% 50% at 85% 0%,rgba(var(--h),.22),transparent 70%),radial-gradient(70% 50% at 0% 100%,rgba(var(--h),.12),transparent 70%)}
+
+/* 2. Content layer: opaque grouped surfaces, no blur, no borders */
+html[data-skin=glass]{--pane:#1c1c1e!important;--pane-2:#2c2c2e!important}
+html[data-skin=glass][data-hue]:not([data-hue=standard]){--pane:color-mix(in srgb,var(--bg) 82%,#fff 9%)!important;--pane-2:color-mix(in srgb,var(--bg) 70%,#fff 15%)!important}
+html[data-skin=glass-light],html[data-skin=glass-light][data-hue]:not([data-hue=standard]){--pane:#fff!important;--pane-2:#f2f2f7!important}
+html[data-skin^=glass]:not(#x):not(#y) :is(.card,.task,.tcard,.brief,.dcard,.done-card,.rsbox,.lcard,.rlist,.paper .post,.paper .box,.paper .wrow,.study .sopt){-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:0!important;box-shadow:none!important}
+html[data-skin^=glass]:not(#x):not(#y) :is(.card,.task,.tcard,.lcard,.paper .post){background:var(--pane)!important;border-radius:26px!important}
+html[data-skin^=glass] .study .sopt{background:var(--pane-2)!important;border-radius:16px!important}
+html[data-skin^=glass] .study .sopt.ok{background:color-mix(in srgb,#30d158 22%,var(--pane))!important}
+html[data-skin^=glass] .study .sopt.bad{background:color-mix(in srgb,#ff453a 20%,var(--pane))!important}
+
+/* 3. The glass material, functional layer only */
+html[data-skin^=glass] :is(nav.tabs.dock .in,.capbtn,.hbtn,.spot,.toast,.sheet .pane,.study .audio,.study .mic){
+  background:var(--g-bg)!important;-webkit-backdrop-filter:var(--g-mat)!important;backdrop-filter:var(--g-mat)!important;border:0!important;
+  box-shadow:inset 0 0 0 .5px var(--g-rim),inset 0 1px 0 var(--g-hi),inset 0 -1px 0 var(--g-low),var(--g-sh)!important}
+html[data-skin^=glass] nav.tabs.dock .in{padding:4px!important}
+html[data-skin^=glass] .dtab{color:var(--text)!important;min-height:54px}
+html[data-skin^=glass] .dtab.on{background:var(--g-sel)!important;color:var(--tint)!important}
+html[data-skin^=glass] .dtab[data-dock=home]{color:var(--text)!important}
+html[data-skin^=glass] .study .mic.on{background:#ff453a!important;color:#fff!important}
+html[data-skin^=glass] .spot input{background:transparent!important}
+
+/* 4. Colour discipline: accent only on primary actions; icons monochrome glass on Home */
+html[data-skin^=glass] .springboard .ic{background:var(--g-bg)!important;-webkit-backdrop-filter:var(--g-mat)!important;backdrop-filter:var(--g-mat)!important;box-shadow:inset 0 0 0 .5px var(--g-rim),inset 0 1px 0 var(--g-hi),var(--g-sh)!important;border-radius:16px!important}
+html[data-skin^=glass] .springboard .ic svg{stroke:var(--text)!important;filter:none!important}
+html[data-skin^=glass] .study .flame{background:var(--pane)!important}
+html[data-skin^=glass] .spill{background:color-mix(in srgb,var(--c) 14%,var(--pane))}
+
+/* ---------- Liquid Glass, level 2: iOS 26 behaviours and finish ---------- */
+/* Large titles: same size, weight and spacing in every app */
+html[data-skin^=glass] main > section > header.top,html[data-skin^=glass] main > section header.top{display:flex;align-items:flex-end;justify-content:space-between;padding:8px 4px 14px!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important}
+html[data-skin^=glass] header.top h1{font:700 34px/41px var(--head)!important;letter-spacing:-.4px!important}
+html[data-skin^=glass] header.top .sub{font:400 15px/20px var(--font)!important;color:var(--text-2)!important;margin-top:2px}
+/* Scroll edge effect: content softly fades under the top of the screen */
+#sedge{display:none}
+html[data-skin^=glass] #sedge{display:block;position:fixed;left:0;right:0;top:0;height:calc(56px + env(safe-area-inset-top));z-index:7;pointer-events:none;opacity:0;transition:opacity .25s;
+  background:linear-gradient(var(--bg) 0%,color-mix(in srgb,var(--bg) 70%,transparent) 45%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask:linear-gradient(#000 40%,transparent);mask:linear-gradient(#000 40%,transparent)}
+html[data-skin^=glass] body.scrolled:not([data-app=home]) #sedge{opacity:1}
+/* Inline title capsule, appears once the large title scrolls away */
+#ititle{display:none}
+html[data-skin^=glass] #ititle{display:block;position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;z-index:9;pointer-events:none;padding:7px 16px;border-radius:999px;font:600 15px/20px var(--font);color:var(--text);
+  background:var(--g-bg);-webkit-backdrop-filter:var(--g-mat);backdrop-filter:var(--g-mat);box-shadow:inset 0 0 0 .5px var(--g-rim),inset 0 1px 0 var(--g-hi),var(--g-sh);
+  opacity:0;transform:translate(-50%,-8px) scale(.92);transition:opacity .22s,transform .35s cubic-bezier(.3,1.4,.5,1)}
+html[data-skin^=glass] body.titled:not([data-app=home]) #ititle:not(:empty){opacity:1;transform:translate(-50%,0) scale(1)}
+/* Tab bar minimises while scrolling down, springs back on scroll up */
+html[data-skin^=glass] nav.tabs.dock .in{transition:transform .4s cubic-bezier(.3,1.3,.5,1),max-width .4s cubic-bezier(.3,1.2,.5,1)}
+html[data-skin^=glass] .dtab span{transition:opacity .2s,max-height .3s;max-height:14px}
+html[data-skin^=glass] body.dockmin nav.tabs.dock .in{transform:scale(.88);transform-origin:50% 100%}
+html[data-skin^=glass] body.dockmin .dtab span{opacity:0;max-height:0}
+html[data-skin^=glass] body.dockmin .dtab{min-height:44px}
+/* Liquid press: controls squash and spring back */
+html[data-skin^=glass] :is(.btn,.dtab,.hbtn,.capbtn,.chipb,.segb,.sopt,.app .ic,.audio,.mic,a.row,button.row){transition:transform .45s cubic-bezier(.3,1.6,.5,1),background-color .2s,box-shadow .2s}
+html[data-skin^=glass] :is(.btn,.dtab,.hbtn,.capbtn,.chipb,.segb,.sopt,.audio,.mic):active{transform:scale(.94);transition-duration:.08s}
+html[data-skin^=glass] :is(a.row,button.row):active{transform:scale(.985);transition-duration:.08s}
+html[data-skin^=glass] .app:active .ic{transform:scale(.88)!important;transition-duration:.08s}
+/* Prominent buttons: tinted, with the glass highlight on the rim */
+html[data-skin^=glass] .btn.pri{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 .5px rgba(255,255,255,.18),0 6px 18px color-mix(in srgb,var(--fill) 35%,transparent)!important}
+/* Concentric corners: cards 26, inner tiles 18, controls capsules */
+html[data-skin^=glass] :is(.card,.lcard,.tcard) :is(.stat,.mini){border-radius:18px!important}
+html[data-skin^=glass] .paper .prof{border-radius:26px}
+/* Selected chip / segment: same treatment everywhere */
+html[data-skin^=glass] :is(.chipb.on,.segb.on){background:var(--fill)!important;color:var(--on-fill)!important}
+
+/* ---------- Glass backgrounds (image or gradient behind everything) ---------- */
+html[data-skin^=glass][data-wall] body::before,html[data-skin^=glass][data-wall] body[data-app=home]::before{content:"";position:fixed;inset:-10vh 0;z-index:-1;pointer-events:none;background:var(--wall-img)!important}
+html[data-skin=glass][data-wall] body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(0,0,0,.18),rgba(0,0,0,.42))}
+html[data-skin=glass-light][data-wall] body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.28))}
+html[data-skin^=glass][data-wall]:not(#x):not(#y){background:#000!important}
+html[data-skin=glass-light][data-wall]:not(#x):not(#y){background:#f2f2f7!important}
+/* Content becomes Apple's standard material (thick, frosted) so text stays legible; controls stay Liquid Glass */
+html[data-skin=glass][data-wall]:not(#x):not(#y) :is(.card,.task,.tcard,.lcard,.paper .post,.paper .box,.paper .wrow,.brief,.dcard,.rlist){background:rgba(28,28,30,.62)!important;-webkit-backdrop-filter:blur(30px) saturate(170%)!important;backdrop-filter:blur(30px) saturate(170%)!important}
+html[data-skin=glass-light][data-wall]:not(#x):not(#y) :is(.card,.task,.tcard,.lcard,.paper .post,.paper .box,.paper .wrow,.brief,.dcard,.rlist){background:rgba(255,255,255,.66)!important;-webkit-backdrop-filter:blur(30px) saturate(170%)!important;backdrop-filter:blur(30px) saturate(170%)!important}
+html[data-skin=glass][data-wall] :is(.card,.lcard,.tcard) :is(.stat,.mini),html[data-skin=glass][data-wall] .study .sopt{background:rgba(255,255,255,.07)!important}
+html[data-skin=glass-light][data-wall] :is(.card,.lcard,.tcard) :is(.stat,.mini),html[data-skin=glass-light][data-wall] .study .sopt{background:rgba(0,0,0,.045)!important}
+html[data-skin^=glass][data-wall] #sedge{background:linear-gradient(rgba(0,0,0,.35),transparent)}
+html[data-skin=glass-light][data-wall] #sedge{background:linear-gradient(rgba(255,255,255,.5),transparent)}
+html[data-skin^=glass][data-wall] header.top :is(h1,.sub),html[data-skin^=glass][data-wall] body[data-app=home] :is(.clock,.date,.app .nm){text-shadow:0 1px 12px rgba(0,0,0,.25)}
+html[data-skin^=glass][data-wall] .paper .prof{background:rgba(28,28,30,.35);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)}
+/* Picker */
+.walls{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.wall{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:var(--text);font-size:12px;cursor:pointer;padding:0}
+.wall i{display:grid;place-items:center;width:100%;aspect-ratio:9/16;max-width:64px;border-radius:12px;box-shadow:inset 0 0 0 .5px var(--sep);overflow:hidden;font-style:normal;font-size:22px;color:var(--text-2);background:var(--pane-2)}
+.wall i img{width:100%;height:100%;object-fit:cover}
+.wall.cur i{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--tint)}
+html[data-skin^=glass][data-wall] .dtab.on{color:var(--text)!important;font-weight:600}html[data-skin=glass][data-wall] .dtab.on{background:rgba(255,255,255,.2)!important}
+html[data-skin^=glass] .fbbtn{background:var(--g-bg)!important;-webkit-backdrop-filter:var(--g-mat);backdrop-filter:var(--g-mat);box-shadow:inset 0 0 0 .5px var(--g-rim),inset 0 1px 0 var(--g-hi),var(--g-sh)!important}
+html[data-skin^=glass] body.dockmin .fbbtn{transform:translateY(10px)}

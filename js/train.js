@@ -231,10 +231,10 @@ function charClass(st){const e=Object.entries(st).sort((a,b)=>b[1]-a[1]);const [
 
 function radar(st){const K=["STR","END","AGI","VOL","DIS","BAL"],c=80,R=58;const pt=(i,v)=>{const a=-Math.PI/2+i*Math.PI/3;return [c+Math.cos(a)*R*v,c+Math.sin(a)*R*v]};
   const ring=f=>K.map((k,i)=>pt(i,f).join(",")).join(" ");
-  return `<svg viewBox="0 0 160 160" class="radar">${[.25,.5,.75,1].map(f=>`<polygon points="${ring(f)}" fill="none" stroke="var(--line)" stroke-width="1"/>`).join("")}
-  ${K.map((k,i)=>{const [x,y]=pt(i,1);return `<line x1="${c}" y1="${c}" x2="${x}" y2="${y}" stroke="var(--line)"/>`}).join("")}
-  <polygon points="${K.map((k,i)=>pt(i,st[k]/100).join(",")).join(" ")}" fill="var(--accent)" fill-opacity=".3" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
-  ${K.map((k,i)=>{const [x,y]=pt(i,1.22);return `<text x="${x}" y="${y+3}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text)">${k}</text>`}).join("")}</svg>`}
+  return `<svg viewBox="0 0 160 160" class="radar">${[.25,.5,.75,1].map(f=>`<polygon points="${ring(f)}" fill="none" stroke="var(--edge)" stroke-width="1"/>`).join("")}
+  ${K.map((k,i)=>{const [x,y]=pt(i,1);return `<line x1="${c}" y1="${c}" x2="${x}" y2="${y}" stroke="var(--edge)"/>`}).join("")}
+  <polygon points="${K.map((k,i)=>pt(i,st[k]/100).join(",")).join(" ")}" fill="var(--data)" fill-opacity=".18" stroke="var(--data)" stroke-width="2" stroke-linejoin="round"/>
+  ${K.map((k,i)=>{const [x,y]=pt(i,1.22);return `<text x="${x}" y="${y+3}" text-anchor="middle" font-size="9" font-family="var(--mono)" letter-spacing=".08em" fill="var(--text-2)">${k}</text>`}).join("")}</svg>`}
 /* ---------- benchmarks (strength: Strength Level standards @78 kg male; run: 5 km, men 18–39) ---------- */
 const STD=[
  {k:"squat",ex:"Barbell squat",n:"Squat",u:"kg",grp:"legs",v:[72.6,98.2,128.8,164.4,202]},
@@ -268,21 +268,18 @@ const EMB={
  pull:'<path d="M12 12l17 17M36 12L19 29"/><path d="M26 32l6-6M22 32l-6-6"/><path d="M30 30l5 5M18 30l-5 5"/><path d="M12 12l1 4M12 12l4 1M36 12l-1 4M36 12l-4 1"/>',
  run:'<path d="M15 10c10 4 14 10 14 16s-4 12-14 16"/><path d="M15 10v32"/><path d="M11 26h25M32 22l4 4-4 4"/>'};
 
-function crestSVG(grp,tier){const c=TIERC[tier]||TIERC[0];
-  return `<svg viewBox="0 0 48 56" class="crest2" aria-hidden="true"><defs><linearGradient id="cg${tier}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="color-mix(in srgb,${c} 35%,#000)"/></linearGradient><linearGradient id="cgi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--panel2)"/><stop offset="1" stop-color="var(--bg)"/></linearGradient></defs>
-  <path d="M24 2l20 6v16c0 14-9 24-20 30C13 48 4 38 4 24V8z" fill="url(#cg${tier})"/>
-  <path d="M24 6l16 5v13c0 11-7 19-16 24C15 43 8 35 8 24V11z" fill="url(#cgi)" stroke="rgba(255,255,255,.18)" stroke-width=".8"/>
-  <path d="M24 6l16 5v6C30 14 18 14 8 17v-6z" fill="rgba(255,255,255,.07)"/>
-  <g transform="translate(5.5 4.5) scale(.77)" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${EMB[grp]||EMB.legs}</g>
-  ${[...Array(Math.max(1,tier))].map((_,i,a)=>`<circle cx="${24+(i-(a.length-1)/2)*5}" cy="47" r="1.6" fill="${c}"/>`).join("")}</svg>`}
+// Class badge: a flat instrument-style tile with a line icon, matching the rest of the app
+function crestSVG(grp){return `<div class="cbadge" aria-hidden="true"><svg viewBox="0 0 48 48"><g fill="none" stroke="var(--tint)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${EMB[grp]||EMB.legs}</g></svg></div>`}
+function rankMeter(tier){return `<div class="crank"><div class="crseg">${[1,2,3,4,5].map(i=>`<i class="${i<=tier?"on":""}"></i>`).join("")}</div><span>${TIERN[tier]} · ${tier}/5</span></div>`}
 
 
 function classCard() {
   const st = charStats(), c = charClass(st), bc = benchClass();
   const name = bc ? bc.name : c.name, desc = bc ? bc.desc : c.desc, tier = bc ? bc.tier : 0, B = bc ? benchmarks() : [];
-  const rows = B.map(b => `<div class="bm"><span class="bn">${b.n}</span><span class="bv">${b.val == null ? "—" : b.u === "min" ? fmt(b.val * 60) : Math.round(b.val) + (b.u === "kg" ? " kg" : "")}</span><span class="bt" style="color:${b.tier >= 0 ? TIERC[b.tier] : "var(--text-2)"}">${b.tier >= 0 ? LVLN[b.tier] : "Unranked"}</span><div class="bar"><i style="width:${b.pct}%"></i></div><span class="bp">${b.val == null ? (b.k === "run" ? "Needs a continuous 5 km run" : "") : b.next ? `Next ${LVLN[b.tier + 1]}: ${b.u === "min" ? fmt(b.next * 60) : b.next + (b.u === "kg" ? " kg" : " reps")} · ${b.pct}th percentile` : `Top tier · ${b.pct}th percentile`}</span></div>`).join("");
-  return `<div class="card classcard"><div class="classhead">${bc ? crestSVG(bc.grp, tier) : `<svg viewBox="0 0 48 48" class="crest"><g fill="none" stroke="var(--tint)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${CGLY[c.key]}</g></svg>`}
-    <div><div class="lbl">Class · <span style="color:${TIERC[tier]}">${TIERN[tier]} rank</span></div><h2 class="cname">${esc(name)}</h2><div class="note">${esc(desc)}</div></div></div>
+  const rows = B.map(b => `<div class="bm"><span class="bn">${b.n}</span><span class="bv">${b.val == null ? "—" : b.u === "min" ? fmt(b.val * 60) : Math.round(b.val) + (b.u === "kg" ? " kg" : "")}</span><span class="bt" style="color:${b.tier > 0 ? "var(--tint)" : "var(--text-2)"}">${b.tier >= 0 ? LVLN[b.tier] : "Unranked"}</span><div class="bar"><i style="width:${b.pct}%"></i></div><span class="bp">${b.val == null ? (b.k === "run" ? "Needs a continuous 5 km run" : "") : b.next ? `Next ${LVLN[b.tier + 1]}: ${b.u === "min" ? fmt(b.next * 60) : b.next + (b.u === "kg" ? " kg" : " reps")} · ${b.pct}th percentile` : `Top tier · ${b.pct}th percentile`}</span></div>`).join("");
+  return `<div class="card classcard"><div class="classhead">${bc ? crestSVG(bc.grp) : `<div class="cbadge" aria-hidden="true"><svg viewBox="0 0 48 48"><g fill="none" stroke="var(--tint)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${CGLY[c.key]}</g></svg></div>`}
+    <div class="cinfo"><div class="lbl">Your class</div><h2 class="cname">${esc(name)}</h2></div></div>
+    <div class="cdesc">${esc(desc)}</div>${rankMeter(tier)}
     ${bc ? `<div class="note">Rank is set by your weakest lift: <b>${bc.weakest.n}</b> (${LVLN[bc.weakest.tier]}). Reach ${bc.weakest.next ? bc.weakest.next + (bc.weakest.u === "kg" ? " kg" : " reps") : "the next tier"} to rank up.</div>` : ""}
     <details class="ctxd"><summary>Benchmarks vs standard</summary><div class="bms">${rows}</div><div class="note">Strength: Strength Level standards for a 78 kg man (estimated 1RM). Run: 5 km times for men 18–39.</div></details>
     <details class="ctxd"><summary>Training stats</summary><div class="classgrid">${radar(st)}<div class="cstats">${c.order.map(([k, v]) => `<div class="cs"><span>${STATN[k][0]}</span><b>${v}</b><div class="bar"><i style="width:${v}%"></i></div></div>`).join("")}</div></div></details></div>`;

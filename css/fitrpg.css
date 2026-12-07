@@ -121,3 +121,25 @@ html .tcol input[type=color]{background:transparent!important;padding:0!importan
 .tcol{position:relative}
 .tsq{display:block;width:100%;height:40px;border-radius:10px;border:1px solid var(--edge);box-shadow:inset 0 0 0 1px rgba(127,127,127,.25)}
 html .tcol input[type=color]{position:absolute;inset:0 0 auto 0;height:40px;opacity:0;cursor:pointer}
+
+/* Quest tab: class card, flat instrument style */
+.classcard .classhead{display:flex;gap:14px;align-items:center;margin-bottom:10px}
+.cbadge{width:56px;height:56px;flex:none;border-radius:14px;background:var(--pane-2,rgba(127,127,127,.08));border:1px solid var(--edge);display:grid;place-items:center;position:relative}
+.cbadge::after{content:"";position:absolute;inset:-1px;border-radius:14px;box-shadow:inset 0 -2px 0 var(--tint);pointer-events:none}
+.cbadge svg{width:34px;height:34px}
+.cinfo .lbl{margin-bottom:2px}
+.classcard .cname{font-size:28px!important;line-height:1!important;margin:0!important;letter-spacing:.02em}
+.cdesc{color:var(--text-2);font-size:14.5px;line-height:1.45;margin:0 0 12px}
+.crank{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.crseg{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.crseg i{height:6px;border-radius:2px;background:var(--edge)}
+.crseg i.on{background:var(--tint);box-shadow:0 0 8px color-mix(in srgb,var(--tint) 45%,transparent)}
+.crank span{font:600 11px var(--mono,monospace);letter-spacing:.1em;text-transform:uppercase;color:var(--tint);white-space:nowrap}
+.classcard .ctxd{border-top:1px solid var(--sep);padding-top:8px;margin:8px 0 0}
+.classcard .ctxd summary{font:600 11px var(--mono,monospace)!important;letter-spacing:.12em;text-transform:uppercase;color:var(--text-2)!important;padding:6px 0;list-style:none;display:flex;justify-content:space-between}
+.classcard .ctxd summary::-webkit-details-marker{display:none}
+.classcard .ctxd summary::after{content:"+";color:var(--tint)}.classcard .ctxd[open] summary::after{content:"−"}
+.classcard .bm .bt{font:600 11px var(--mono,monospace)!important;letter-spacing:.08em;text-transform:uppercase}
+.classcard .bm .bv{font-family:var(--mono,monospace);font-size:14px}
+.classcard .radar{max-width:220px;margin:0 auto;display:block}
+.classcard .bar i{background:var(--data)!important;box-shadow:none!important}

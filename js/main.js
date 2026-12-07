@@ -63,7 +63,7 @@ async function enter(user) {
   document.body.classList.add("hasdock");
   await store.start(user.id);
   try { const t = await store.db.doc("settings/theme").get(); if (t.exists && t.data().p) theme.apply(t.data()); } catch { }
-  train = await import("./train.js");
+  train = await import("./train.js?v=8");
   await train.mount($("#v-train"));
   if (store.count("program") === 0) return onboarding();
   afterSetup();

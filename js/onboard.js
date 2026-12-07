@@ -170,7 +170,55 @@ const PER = { 30: 4, 45: 5, 60: 6, 75: 7 };
 const PREG_NO = /^(Deadlift|Trap Bar Deadlift|Barbell Squat|Hanging Leg Raise|Cable Crunch|Ab Wheel Rollout|Nordic Curl|Sissy Squat|Pull-Up|Burpee Intervals|Single-Leg Romanian Deadlift|Bulgarian Split Squat|Pike Push-Up|Decline Push-Up|Dips)$/;
 const SUPINE = /^(Bench Press|Dumbbell Bench Press|Dumbbell Floor Press|Hip Thrust|Dumbbell Hip Thrust|Single-Leg Glute Bridge|Dumbbell Pullover|Chest-Supported Dumbbell Row|Plank)$/;
 const LATE = /Lunge|Step-Up|Split Squat|^Push-Up$|^Diamond Push-Up$|^Table Row$/;
+/* ---------- pregnancy and postpartum: dedicated prenatal exercises ---------- */
+// t: which stages allow it (1, 2, 3 = trimesters, p = postpartum). Ordered best first.
+const PX = (n, need, t, kind = "a", r) => ({ n, need, t, kind, r });
+const PRE = {
+  breath: [PX("Diaphragmatic Breathing + Pelvic Floor Lifts", [], "123p", "br")],
+  squat: [PX("Goblet Squat", ["db"], "12p", "a", .12), PX("Goblet Squat", ["kb"], "12p"), PX("Box Squat to Bench", ["bench"], "123p", "b"), PX("Sumo Squat to Chair", [], "123p", "b"), PX("Sit-to-Stand", [], "3p", "b")],
+  push: [PX("Standing Cable Chest Press", ["cable"], "123"), PX("Incline Dumbbell Press", ["db", "bench"], "1p", "a", .1), PX("Band Chest Press", ["band"], "123p"), PX("Incline Push-Up", [], "12p", "b"), PX("Wall Push-Up", [], "123p", "b")],
+  pull: [PX("Seated Cable Row", ["cable"], "123p"), PX("Band Row", ["band"], "123p"), PX("Supported Single-Arm Dumbbell Row", ["db", "bench"], "123p", "a", .1), PX("Lat Pulldown", ["cable"], "123p"), PX("Band Pull-Apart", ["band"], "123p"), PX("Doorframe Row", [], "123p", "b")],
+  glute: [PX("Glute Bridge", [], "1p", "b"), PX("Standing Cable Kickback", ["cable"], "123"), PX("Standing Band Hip Abduction", ["band"], "123p"), PX("Side-Lying Clamshell", [], "123p", "b"), PX("Quadruped Hip Extension", [], "123p", "b")],
+  hinge: [PX("Light Dumbbell Romanian Deadlift", ["db"], "12p", "a", .1), PX("Band Pull-Through", ["band"], "12p"), PX("Quadruped Hip Extension", [], "123p", "b"), PX("Side-Lying Leg Lift", [], "23p", "b")],
+  single: [PX("Low Step-Up (hold support)", [], "12p", "b"), PX("Supported Split Squat", [], "12p", "b"), PX("Side-Lying Leg Lift", [], "3", "b")],
+  shoulder: [PX("Seated Dumbbell Shoulder Press", ["db"], "123p", "a", .07), PX("Face Pull", ["cable"], "123p"), PX("Band Face Pull", ["band"], "123p"), PX("Light Lateral Raise", ["db"], "123p")],
+  core: [PX("Bird Dog", [], "123p", "b"), PX("Pallof Press", ["cable"], "123p"), PX("Band Pallof Press", ["band"], "123p"), PX("Dead Bug", [], "1p", "b"), PX("Modified Side Plank (knees)", [], "12", "h")],
+  core2: [PX("Pallof Press", ["cable"], "123p"), PX("Band Pallof Press", ["band"], "123p"), PX("Standing Pelvic Tilts", [], "23", "b"), PX("Modified Side Plank (knees)", [], "12", "h"), PX("Heel Slides", [], "p", "b"), PX("Bird Dog", [], "123p", "b")],
+  carry: [PX("Suitcase Carry", ["db"], "12p", "c", .15), PX("Suitcase Carry", ["kb"], "12p", "c"), PX("Standing Calf Raise", [], "123p", "b")],
+  mob: [PX("Cat-Cow", [], "123p", "m"), PX("Birth Ball Hip Circles", [], "23", "m"), PX("Supported Deep Squat Hold", [], "3", "h"), PX("Thread the Needle", [], "123p", "m"), PX("Hip Flexor Stretch (half kneeling)", [], "12p", "m")],
+};
+const PTPL = {
+  "Prenatal Strength A": ["breath", "squat", "push", "pull", "glute", "core", "shoulder"],
+  "Prenatal Strength B": ["breath", "single", "pull", "shoulder", "hinge", "core2", "carry"],
+  "Prenatal Mobility & Core": ["breath", "mob", "core", "mob", "glute", "core2", "mob"],
+};
+function recommendPreg(p) {
+  const st = p.trimester || "2", days = Math.min(4, Math.max(2, p.days || 3)), per = Math.min(6, PER[p.minutes] || 5);
+  const names = { 2: ["Prenatal Strength A", "Prenatal Strength B"], 3: ["Prenatal Strength A", "Prenatal Mobility & Core", "Prenatal Strength B"], 4: ["Prenatal Strength A", "Prenatal Mobility & Core", "Prenatal Strength B", "Prenatal Mobility & Core"] }[days];
+  const wd = { 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 6] }[days];
+  const eq = new Set([...(p.equipment || []), "home"]), bw = p.weight_kg;
+  const ok = c => c.t.includes(st) && c.need.every(k => eq.has(k));
+  const target = c => ({ br: "1 × 8–10", b: st === "3" ? "2 × 8–12" : "2 × 10–15", h: "2 × 15–30", m: "1 × 6–10", c: "3 × 20–30" }[c.kind] || (st === "3" ? "2 × 10–12" : "3 × 10–12"));
+  const load = c => c.r && bw ? String(Math.max(2, Math.round(bw * c.r / 2) * 2)) : c.kind === "a" || c.kind === "c" ? "" : "BW";
+  const seen = {};
+  const w = names.map((n, i) => {
+    const used = new Set(), xs = [], k = n + (seen[n] = (seen[n] || 0) + 1);
+    for (const slot of PTPL[n]) {
+      if (xs.length >= per) break;
+      const c = PRE[slot].filter(ok).find(c => !used.has(c.n)); if (!c) continue;
+      used.add(c.n); xs.push([c.n, target(c), load(c)]);
+    }
+    const nm = (st === "p" ? n.replace("Prenatal", "Postpartum") : n) + (seen[n] > 1 ? " 2" : "");
+    return { n: nm, d: wd[i], xs };
+  });
+  const stage = { 1: "first trimester", 2: "second trimester", 3: "third trimester", p: "postpartum" }[st];
+  const why = st === "p"
+    ? "A gentle postpartum rebuild: breathing and pelvic floor work first, then glutes, back and core with no crunches or sit-ups. Start only once you've been cleared (usually around 6 weeks), and ask a women's health physio to check for abdominal separation before adding load."
+    : `Built for your ${stage}: every session opens with breathing and pelvic floor work, then light strength for legs, back, glutes and posture, with anti-rotation core instead of crunches.${st !== "1" ? " Nothing has you lying flat on your back." : ""}${st === "3" ? " Moves are standing or supported, with hip mobility and supported deep squats to help prepare for labour." : ""} Keep it light (you should be able to talk), stop with 2–3 reps in reserve, and keep weights steady rather than chasing increases.${(p.days || 3) > 4 ? " Training is capped at 4 days a week; walk or swim on the others." : ""} Check with your doctor or midwife before starting, and stop if you feel pain, dizziness, bleeding, fluid loss or shortness of breath.`;
+  return { name: st === "p" ? "Postpartum Rebuild" : `Prenatal Strength (${stage})`, why, w, loads: false };
+}
 export function recommend(p) {
+  if ((p.goal || "") === "preg") return recommendPreg(p);
   const goal = p.goal || "muscle", preg = goal === "preg", tri = p.trimester;
   let days = Math.min(6, Math.max(2, p.days || 3)); const asked = days;
   if (preg) days = Math.min(days, 4); if (goal === "hybrid") days = Math.min(days, 4);

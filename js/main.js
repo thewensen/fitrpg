@@ -74,7 +74,7 @@ async function enter(user) {
   train = await import("./train.js");
   await train.mount($("#v-train"));
   if (store.count("sessions") === 0) { view = "settings"; show(); toast("Welcome! Bring your history in from Settings."); }
-  const tour = await import("./tour.js");
+  const tour = await import("./tour.js?v=3");
   if (!tour.seen(user.id)) setTimeout(() => { view = "train"; show(); tour.start(user.id); }, 400);
 }
 function show() {
@@ -108,7 +108,7 @@ document.addEventListener("click", async e => {
       if (!o || o.kind !== "fitrpg-export" || !o.docs) return toast("That doesn't look like a Brain OS export");
       const added = store.importDocs(o.docs); $("#imp").value = ""; toast(`Imported ${added} entries`); settings();
     }
-    if (k === "tour") { view = "train"; show(); (await import("./tour.js")).start(me.id); }
+    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=3")).start(me.id); }
     if (k === "signout") { await store.syncNow().catch(() => { }); store.clearLocal(); await store.auth.signOut(); location.reload(); }
     return;
   }

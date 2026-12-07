@@ -37,8 +37,11 @@ function draw() {
     hole.style.display = "none"; pop.style.bottom = ""; pop.style.top = "30%";
   }
   root.classList.toggle("dim", !el);
+  const light = /light$/.test(document.documentElement.dataset.skin || "");
+  const C = light ? { bg: "#ffffff", h: "#0b0c0e", p: "#2b2e33", n: "#5d636b" } : { bg: "#1c1f24", h: "#ffffff", p: "#ececef", n: "#b4b9c0" };
+  pop.style.cssText += `;background:${C.bg};color:${C.h};opacity:1;filter:none`;
   const last = i === STEPS.length - 1;
-  pop.innerHTML = `<div class="tour-n">${i + 1} / ${STEPS.length}</div><h3>${s.t}</h3><p>${s.b}</p>
+  pop.innerHTML = `<div class="tour-n" style="color:${C.n};opacity:1">${i + 1} / ${STEPS.length}</div><h3 style="color:${C.h};opacity:1">${s.t}</h3><p style="color:${C.p};opacity:1;-webkit-text-fill-color:${C.p}">${s.b}</p>
     <div class="tour-acts">${last ? "" : `<button class="btn" data-t="skip">Skip</button>`}<span style="flex:1"></span>
     ${i ? `<button class="btn" data-t="back">Back</button>` : ""}<button class="btn pri" data-t="next">${last ? "Done" : "Next"}</button></div>`;
 }

@@ -38,8 +38,9 @@ html[data-skin^=telemetry] :is(.lbl,.kicker){font-family:var(--mono)!important;t
 
 /* Panels: matte, hairline, corner ticks like an instrument cluster */
 html[data-skin^=telemetry] :is(.card,.lcard,.tcard){position:relative;background:var(--pane)!important;border:1px solid var(--edge)!important;border-radius:var(--r-lg)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html[data-skin^=telemetry] :is(.card,.lcard,.tcard)::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(var(--tint),var(--tint)) 0 0/14px 2px no-repeat,linear-gradient(var(--tint),var(--tint)) 0 0/2px 14px no-repeat;opacity:.85}
+html[data-skin^=telemetry] :is(.card,.lcard,.tcard)::after{content:"";position:absolute;left:-1px;top:-1px;width:22px;height:22px;pointer-events:none;box-sizing:border-box;
+  border-top:2px solid var(--tint);border-left:2px solid var(--tint);border-top-left-radius:calc(var(--r-lg) + 1px);opacity:.9;
+  -webkit-mask:linear-gradient(135deg,#000 55%,transparent 75%);mask:linear-gradient(135deg,#000 55%,transparent 75%)}
 html[data-skin^=telemetry] :is(.card,.lcard,.tcard) :is(.stat,.mini){background:var(--pane-2)!important;border:1px solid var(--sep);border-radius:8px!important}
 html[data-skin^=telemetry] .hrow,html[data-skin^=telemetry] .row{border-color:var(--sep)!important}
 

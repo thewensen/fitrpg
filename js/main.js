@@ -128,6 +128,8 @@ document.addEventListener("input", e => { if (train && view === "train" && train
 let sig = "";
 function dock() {
   const nav = $("#v-train .appnav"), tabs = nav ? [...nav.querySelectorAll("button")].map((b, i) => ({ i, l: b.textContent.trim(), on: view === "train" && b.classList.contains("on") })) : [];
+  const cur = tabs.find(t => t.on), h1 = $("#v-train header.top h1");
+  if (h1 && cur && h1.textContent !== cur.l) h1.textContent = cur.l;
   const s = view + tabs.map(t => t.l + t.on).join(); if (s === sig) return; sig = s;
   $("#dockIn").innerHTML = tabs.map(t => `<button class="dtab ${t.on ? "on" : ""}" data-dock="${t.i}"><svg viewBox="0 0 24 24">${ICON[t.l.toLowerCase()] || ICON.today}</svg><span>${esc(t.l)}</span></button>`).join("")
     + `<button class="dtab ${view === "program" ? "on" : ""}" data-dock="program"><svg viewBox="0 0 24 24">${ICON.program}</svg><span>Program</span></button>`

@@ -4,31 +4,41 @@
 import { db } from "./store.js";
 import { esc, toast } from "./core.js";
 import { EXLIB } from "./exlib.js";
+import { PLANS, build } from "./plans.js?v=4";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DEF_ROUTINE = { rot: ["Upper A", "Lower B", "Upper B", "Lower A"], days: { "Upper A": 1, "Lower B": 2, "Upper B": 4, "Lower A": 5 } };
-const P = { rows: [], routine: null, open: null, el: null, dirty: false };
+const P = { rows: [], routine: null, open: null, el: null, dirty: false, loaded: false, pick: false };
 const clone = o => JSON.parse(JSON.stringify(o));
 
 export function mount(el) {
   P.el = el;
   if (!P.sub) {
     P.sub = true;
-    db.doc("program/targets").onSnapshot(d => { if (!P.dirty) { P.rows = d.exists ? clone(d.data().rows || []) : []; render(); } });
+    db.doc("program/targets").onSnapshot(d => { if (!P.dirty) { P.rows = d.exists ? clone(d.data().rows || []) : []; P.loaded = true; render(); } });
     db.doc("program/routine").onSnapshot(d => { if (!P.dirty) { P.routine = d.exists ? clone(d.data()) : null; render(); } });
   }
   render();
 }
-const routine = () => P.routine || clone(DEF_ROUTINE);
+const routine = () => P.routine || (P.rows.length ? clone(DEF_ROUTINE) : { rot: [], days: {} });
 const templates = () => { const r = routine(), names = [...new Set(P.rows.map(x => x.session))]; return [...r.rot.filter(n => names.includes(n) || true), ...names.filter(n => !r.rot.includes(n))].filter((n, i, a) => a.indexOf(n) === i); };
 const rowsOf = n => P.rows.filter(r => r.session === n).sort((a, b) => a.order - b.order);
 const parse = t => { const m = String(t || "").match(/(\d+)\s*×\s*(\d+)(?:\s*[–-]\s*(\d+))?/); return m ? { sets: +m[1], lo: +m[2], hi: +(m[3] || m[2]) } : { sets: 3, lo: 8, hi: 12 }; };
 const fmtT = (s, lo, hi) => `${s} × ${lo}${hi && hi !== lo ? "–" + hi : ""}`;
 
+const DN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function picker(first) {
+  return `<div class="card"><h2><span>${first ? "Choose a starting plan" : "Start from a common plan"}</span>${first ? "" : `<button class="ib" data-p="pickx" aria-label="Close">✕</button>`}</h2>
+    <div class="note small">${first ? "Pick the split that fits your week. You can edit every workout, exercise and day afterwards, or build your own from scratch below." : "This replaces your current templates and routine. Your logged sessions stay in history."}</div>
+    <div class="plans">${PLANS.map(p => `<button class="plan" data-p="plan" data-id="${p.id}"><div class="plh"><b>${esc(p.name)}</b><span>${p.days} days/week · ${p.level}</span></div><p>${esc(p.desc)}</p><div class="pld">${p.w.map(w => `<i>${esc(w.n)}</i>`).join("")}</div></button>`).join("")}</div></div>`;
+}
 function render() {
   if (!P.el) return;
+  if (P.loaded && !P.rows.length && !P.dirty) { P.el.innerHTML = `<header class="top"><div><h1>Program</h1><div class="sub">No program yet</div></div></header>${picker(true)}
+    <div class="card"><h2><span>Or build your own</span></h2><form class="addx" data-pf="newtpl"><input name="n" placeholder="First template name, e.g. Push Day" autocomplete="off" required maxlength="40"><button class="btn pri">Create</button></form></div>`; return; }
   const r = routine(), names = templates(), next = (P.rows.find(x => x.next) || {}).session || r.rot[0];
   P.el.innerHTML = `<header class="top"><div><h1>Program</h1><div class="sub">${r.rot.length} workouts in rotation · next: ${esc(next || "—")}</div></div></header>
+  ${P.pick ? picker(false) : ""}
   <div class="card"><h2><span>Weekly routine</span><span class="cnt">${r.rot.length}</span></h2>
     <div class="note small">The order you train them in, and the usual day. After you finish one, the next in the list comes up.</div>
     ${r.rot.map((n, i) => `<div class="prow2"><span class="pnum">${i + 1}</span><b>${esc(n)}</b>
@@ -56,6 +66,7 @@ function render() {
         <div class="acts"><button class="btn" data-p="rename" data-n="${esc(n)}">Rename</button><button class="btn" data-p="dup" data-n="${esc(n)}">Duplicate</button><button class="btn" data-p="deltpl" data-n="${esc(n)}">Delete template</button></div>
       </div>` : ""}</div>`; }).join("")}
     <form class="addx" data-pf="newtpl" style="margin-top:12px"><input name="n" placeholder="New template name, e.g. Push Day" autocomplete="off" required maxlength="40"><button class="btn pri">Create</button></form>
+    <div class="acts"><button class="btn" data-p="pickopen">Start from a common plan…</button></div>
   </div>
   ${P.dirty ? `<div class="savebar"><span>Unsaved changes</span><button class="btn" data-p="discard">Discard</button><button class="btn pri" data-p="save">Save program</button></div>` : ""}
   <datalist id="exlist">${[...new Set([...P.rows.map(r => r.exercise), ...EXLIB.map(x => x[0])])].map(x => `<option value="${esc(x)}">`).join("")}</datalist>`;
@@ -75,6 +86,13 @@ export function onClick(e) {
   const k = b.dataset.p, n = b.dataset.n, i = +b.dataset.i;
   if (k === "open") { P.open = P.open === n ? null : n; render(); return true; }
   if (k === "save") { save(); return true; }
+  if (k === "pickopen") { P.pick = true; render(); P.el.scrollIntoView(); scrollTo(0, 0); return true; }
+  if (k === "pickx") { P.pick = false; render(); return true; }
+  if (k === "plan") {
+    const p = PLANS.find(x => x.id === b.dataset.id); if (!p) return true;
+    if (P.rows.length && !confirm(`Replace your program with ${p.name}? Logged sessions stay in history.`)) return true;
+    const { rows, routine: rt } = build(p); P.rows = rows; P.routine = rt; P.pick = false; P.open = null; save(); toast(p.name + " is set up"); return true;
+  }
   if (k === "discard") { P.dirty = false; P.sub = false; mount(P.el); return true; }
   const rt = ensureRoutine();
   if (k === "rup" && i > 0) [rt.rot[i - 1], rt.rot[i]] = [rt.rot[i], rt.rot[i - 1]];

@@ -73,3 +73,13 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .tour-acts{display:flex;gap:8px;align-items:center}
 
 [data-skin$="light"] .tour-pop{background:#fff!important;color:#111}[data-skin$="light"] .tour-pop h3{color:#111!important}[data-skin$="light"] .tour-pop p{color:#3a3d42!important}[data-skin$="light"] .tour-n{color:#6b7078!important}
+
+/* Starter plan picker */
+.plans{display:grid;gap:10px;margin-top:12px}
+@media (min-width:700px){.plans{grid-template-columns:1fr 1fr}}
+.plan{all:unset;box-sizing:border-box;display:block;cursor:pointer;padding:14px;border-radius:14px;border:1px solid var(--edge,var(--sep,rgba(255,255,255,.12)));background:rgba(255,255,255,.03)}
+.plan:hover,.plan:focus-visible{border-color:var(--tint,var(--accent,#ff5a1f))}
+.plh{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}.plh b{font-size:17px}.plh span{font:600 11px "JetBrains Mono",monospace;letter-spacing:.04em;color:var(--tint,var(--accent,#ff5a1f))}
+.plan p{margin:6px 0 10px;font-size:14px;line-height:1.4;color:var(--text-2,#aab)}
+.pld{display:flex;flex-wrap:wrap;gap:6px}.pld i{font-style:normal;font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--edge,var(--sep,rgba(255,255,255,.12)));color:var(--text-2,#aab)}
+[data-skin$="light"] .plan{background:rgba(0,0,0,.02)}

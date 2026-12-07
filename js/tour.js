@@ -4,9 +4,9 @@ const STEPS = [
   { sel: '[data-dock="0"]', t: "Today", b: "Your session for today. Log each set's load, reps and RIR, then tap Finish." },
   { sel: '[data-dock="1"]', t: "Quest", b: "Your weekly targets and streaks, the game side of your training." },
   { sel: '[data-dock="2"]', t: "Progress", b: "Charts of your lifts and runs over time, so you can see what you lifted last time." },
-  { sel: '[data-dock="program"]', t: "Program", b: "Build workout templates and your weekly routine. After each session, loads go up automatically when you hit the top of the rep range." },
+  { sel: '[data-dock="program"]', t: "Program", b: "Pick a common plan or build your own templates and weekly routine. After each session, loads go up automatically when you hit the top of the rep range." },
   { sel: '[data-dock="settings"]', t: "Settings", b: "Sync, import history, themes and accent colour. You can replay this tour from here any time." },
-  { t: "You're set", b: "Start with Program to set up your routine, or jump into Today." },
+  { t: "You're set", b: "Pick a starting plan in Program (Full Body, Upper/Lower, Push/Pull/Legs and more), then log your first session in Today." },
 ];
 let i = 0, root;
 const key = uid => "il-tour-" + uid;

@@ -1,7 +1,7 @@
 // FitRPG shell: setup / unlock screens, the bottom tab bar, sync status and settings.
 import * as store from "./store.js";
 import { $, esc, toast } from "./core.js";
-import * as program from "./program.js";
+import * as program from "./program.js?v=4";
 
 const ICON = {
   today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
@@ -73,9 +73,10 @@ async function enter(user) {
   await store.start(user.id);
   train = await import("./train.js");
   await train.mount($("#v-train"));
-  if (store.count("sessions") === 0) { view = "settings"; show(); toast("Welcome! Bring your history in from Settings."); }
-  const tour = await import("./tour.js?v=3");
-  if (!tour.seen(user.id)) setTimeout(() => { view = "train"; show(); tour.start(user.id); }, 400);
+  const fresh = store.count("program") === 0;
+  if (fresh) { view = "program"; show(); }
+  const tour = await import("./tour.js?v=4");
+  if (!tour.seen(user.id)) setTimeout(() => { if (!fresh) { view = "train"; show(); } tour.start(user.id); }, 400);
 }
 function show() {
   $("#v-train").hidden = view !== "train"; $("#v-settings").hidden = view !== "settings"; $("#v-program").hidden = view !== "program";
@@ -108,7 +109,7 @@ document.addEventListener("click", async e => {
       if (!o || o.kind !== "fitrpg-export" || !o.docs) return toast("That doesn't look like a Brain OS export");
       const added = store.importDocs(o.docs); $("#imp").value = ""; toast(`Imported ${added} entries`); settings();
     }
-    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=3")).start(me.id); }
+    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=4")).start(me.id); }
     if (k === "signout") { await store.syncNow().catch(() => { }); store.clearLocal(); await store.auth.signOut(); location.reload(); }
     return;
   }

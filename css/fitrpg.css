@@ -153,3 +153,6 @@ html .tcol input[type=color]{position:absolute;inset:0 0 auto 0;height:40px;opac
   body.hasdock .rest{bottom:calc(76px + env(safe-area-inset-bottom))!important}
   body.hasdock .savebar{bottom:calc(76px + env(safe-area-inset-bottom))!important}
 }
+
+/* Level badge: text optically centred in its box */
+html[data-skin] .xpstrip .lvl{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;height:30px!important;line-height:1!important;padding:1px 10px 0 calc(10px + .08em)!important;white-space:nowrap}

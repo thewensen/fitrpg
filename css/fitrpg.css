@@ -143,3 +143,13 @@ html .tcol input[type=color]{position:absolute;inset:0 0 auto 0;height:40px;opac
 .classcard .bm .bv{font-family:var(--mono,monospace);font-size:14px}
 .classcard .radar{max-width:220px;margin:0 auto;display:block}
 .classcard .bar i{background:var(--data)!important;box-shadow:none!important}
+
+/* Phone: tab bar attached to the bottom edge, with room for the iOS home indicator */
+@media (max-width:899px){
+  html nav.tabs.dock{left:0!important;right:0!important;bottom:0!important;padding:0!important;transform:none!important}
+  html nav.tabs.dock .in,html body.dockmin nav.tabs.dock .in{width:100%!important;max-width:none!important;border-radius:0!important;border:0!important;border-top:1px solid var(--edge)!important;
+    box-shadow:none!important;transform:none!important;padding:6px 8px calc(6px + env(safe-area-inset-bottom))!important;background:var(--chrome)!important;-webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important}
+  body.hasdock .wrap,body.hasdock main{padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}
+  body.hasdock .rest{bottom:calc(76px + env(safe-area-inset-bottom))!important}
+  body.hasdock .savebar{bottom:calc(76px + env(safe-area-inset-bottom))!important}
+}

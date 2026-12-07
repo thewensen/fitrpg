@@ -18,7 +18,7 @@ const main = $("#app");
 
 /* ---------- screens: sign in / sign up / reset ---------- */
 function screen(html) { main.innerHTML = `<div class="gate">${html}</div>`; document.body.classList.remove("hasdock"); }
-function gateHead(t, s) { return `<div class="brand"><img class="logo" src="logo.svg?v=2" alt="" width="88" height="88"><h1>${t}</h1><p>${s}</p></div>`; }
+function gateHead(t, s) { return `<div class="brand"><img class="logo" src="logo.svg?v=3" alt="" width="88" height="88"><h1>${t}</h1><p>${s}</p></div>`; }
 let entered = false;
 async function boot() {
   screen(gateHead("Iron Ledger", "Opening…"));

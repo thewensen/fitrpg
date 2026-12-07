@@ -1,0 +1,198 @@
+// Onboarding for new users: a few questions, then a recommended plan built from the answers.
+import { db } from "./store.js";
+import { esc } from "./core.js";
+
+/* ---------- questions ---------- */
+const EQ = [
+  ["bb", "Barbell + rack"], ["db", "Dumbbells"], ["bench", "Bench"], ["cable", "Cable machine"], ["mach", "Leg press / machines"],
+  ["bar", "Pull-up bar"], ["dip", "Dip bars"], ["kb", "Kettlebells"], ["band", "Resistance bands"],
+];
+const WHERE = {
+  gym: ["Commercial gym", "Full equipment", ["bb", "db", "bench", "cable", "mach", "bar", "dip", "kb", "band"]],
+  homegym: ["Home gym", "Your own setup", ["bb", "db", "bench", "bar"]],
+  street: ["Street / park gym", "Bars and your bodyweight", ["bar", "dip"]],
+  home: ["At home", "Little or no equipment", []],
+};
+const Q = [
+  { k: "body", t: "About you", s: "Used to suggest starting weights. Stays private to your account." },
+  { k: "exp", t: "How long have you been training?", opts: [["new", "Just starting", "Less than 6 months"], ["mid", "Some experience", "6 months to 2 years"], ["adv", "Experienced", "More than 2 years"]] },
+  { k: "where", t: "Where do you usually train?", opts: Object.entries(WHERE).map(([k, v]) => [k, v[0], v[1]]) },
+  { k: "eq", t: "What equipment can you use?", s: "Pick everything you have access to.", multi: true },
+  { k: "mode", t: "How do you want to start?", opts: [["rec", "Recommend a plan", "Built from your answers"], ["own", "I'll build my own", "Start with an empty program"]] },
+  { k: "days", t: "How many days a week can you train?", opts: [2, 3, 4, 5, 6].map(n => [String(n), n + " days", ""]) },
+  { k: "mins", t: "How long can each session be?", opts: [["30", "30 min", ""], ["45", "45 min", ""], ["60", "60 min", ""], ["75", "75 min or more", ""]] },
+];
+const O = { step: 0, a: { sex: "", h: "", w: "", eq: [] }, el: null, done: null };
+
+export function start(el, done) { O.el = el; O.done = done; O.step = 0; draw(); }
+
+function steps() { return Q.filter(q => !(O.a.mode === "own" && (q.k === "days" || q.k === "mins"))); }
+function draw() {
+  const qs = steps(), q = qs[O.step], a = O.a, n = qs.length;
+  let body = "";
+  if (q.k === "body") body = `
+    <label class="lbl">Sex</label><div class="obopts row3">${[["m", "Male"], ["f", "Female"], ["x", "Prefer not to say"]].map(([k, l]) => `<button class="obopt ${a.sex === k ? "on" : ""}" data-ob="sex" data-v="${k}"><b>${l}</b></button>`).join("")}</div>
+    <div class="obrow"><div><label class="lbl">Height (cm)</label><input id="obh" type="number" inputmode="numeric" min="120" max="230" value="${esc(a.h)}" placeholder="175"></div>
+    <div><label class="lbl">Weight (kg)</label><input id="obw" type="number" inputmode="decimal" min="30" max="250" step="0.1" value="${esc(a.w)}" placeholder="75"></div></div>`;
+  else if (q.multi) body = `<div class="obopts grid2">${EQ.map(([k, l]) => `<button class="obopt ${a.eq.includes(k) ? "on" : ""}" data-ob="eq" data-v="${k}"><b>${l}</b></button>`).join("")}</div>
+    <div class="note small" style="margin-top:10px">Nothing ticked means bodyweight only.</div>`;
+  else body = `<div class="obopts">${q.opts.map(([k, l, d]) => `<button class="obopt ${a[q.k] === k ? "on" : ""}" data-ob="${q.k}" data-v="${k}"><b>${l}</b>${d ? `<span>${d}</span>` : ""}</button>`).join("")}</div>`;
+  const ok = q.k === "body" ? !!a.sex : q.multi ? true : !!a[q.k];
+  O.el.innerHTML = `<div class="gate ob">
+    <div class="obbar"><i style="width:${Math.round((O.step + 1) / n * 100)}%"></i></div>
+    <div class="obn">Step ${O.step + 1} of ${n}</div>
+    <h1>${q.t}</h1>${q.s ? `<p class="obsub">${q.s}</p>` : ""}
+    ${body}
+    <div class="obacts">${O.step ? `<button class="btn" data-ob="back">Back</button>` : `<span></span>`}
+      <button class="btn pri" data-ob="next" ${ok ? "" : "disabled"}>${O.step === n - 1 ? "Finish" : "Continue"}</button></div>
+  </div>`;
+}
+function readBody() { const h = document.getElementById("obh"), w = document.getElementById("obw"); if (h) O.a.h = h.value; if (w) O.a.w = w.value; }
+
+export function onClick(e) {
+  if (!O.el || !O.el.contains(e.target)) return false;
+  if (O.preview) return previewClick(e);
+  const b = e.target.closest("[data-ob]"); if (!b) return true;
+  const k = b.dataset.ob, v = b.dataset.v;
+  readBody();
+  if (k === "back") { O.step--; draw(); return true; }
+  if (k === "next") {
+    if (O.step < steps().length - 1) { O.step++; draw(); return true; }
+    finish(); return true;
+  }
+  if (k === "eq") { O.a.eq = O.a.eq.includes(v) ? O.a.eq.filter(x => x !== v) : [...O.a.eq, v]; draw(); return true; }
+  if (k === "where" && O.a.where !== v) O.a.eq = [...WHERE[v][2]]; // sensible defaults for the next step
+  O.a[k] = v;
+  if (k === "sex") { draw(); return true; }
+  // single-choice questions advance on tap
+  if (O.step < steps().length - 1) O.step++; else return finish(), true;
+  draw(); return true;
+}
+
+async function finish() {
+  const a = O.a, profile = { sex: a.sex, height_cm: +a.h || null, weight_kg: +a.w || null, experience: a.exp, location: a.where, equipment: a.eq, mode: a.mode, days: +a.days || null, minutes: +a.mins || null, updated: new Date().toISOString() };
+  try { await db.doc("settings/profile").set(profile); } catch { }
+  if (a.mode === "own") return O.done("own");
+  O.plan = recommend(profile); O.preview = true; preview();
+}
+
+/* ---------- preview ---------- */
+function preview() {
+  const p = O.plan, WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  O.el.innerHTML = `<div class="gate ob obprev">
+    <div class="obn">Your recommended plan</div><h1>${esc(p.name)}</h1><p class="obsub">${esc(p.why)}</p>
+    ${p.w.map(w => `<div class="card obw"><h2><span>${esc(w.n)}</span><span class="cnt">${WD[w.d]}</span></h2>
+      ${w.xs.map(([x, t, l]) => `<div class="obx"><b>${esc(x)}</b><span>${esc(t)}${l ? " · " + esc(l) + (/^\d/.test(l) ? (/Dumbbell|Goblet/.test(x) ? " kg each" : " kg") : "") : ""}</span></div>`).join("")}</div>`).join("")}
+    <p class="note small">${p.loads ? "Starting weights are estimates from your bodyweight and experience. Adjust them after your first session; the app then progresses them for you." : "Add your starting weights in the Program tab, or log them in your first session."}</p>
+    <div class="obacts col"><button class="btn pri" data-ob="use">Use this plan</button><button class="btn" data-ob="other">See other plans instead</button><button class="btn" data-ob="redo">Change my answers</button></div>
+  </div>`;
+}
+async function previewClick(e) {
+  const b = e.target.closest("[data-ob]"); if (!b) return true;
+  const k = b.dataset.ob;
+  if (k === "redo") { O.preview = false; O.step = 0; draw(); return true; }
+  if (k === "other") { O.preview = false; O.done("own"); return true; }
+  if (k === "use") {
+    b.disabled = true; const { rows, routine } = toRows(O.plan);
+    await db.doc("program/targets").set({ rows, updated: new Date().toISOString() });
+    await db.doc("program/routine").set({ ...routine, updated: new Date().toISOString() });
+    O.preview = false; O.done("plan");
+  }
+  return true;
+}
+export function toRows(p) {
+  const rows = [];
+  p.w.forEach(w => w.xs.forEach(([exercise, target, load], i) => rows.push({ session: w.n, exercise, order: i + 1, target, load: load || "", note: "", next: false, due: "" })));
+  const rot = p.w.map(w => w.n); rows.forEach(r => r.next = r.session === rot[0]);
+  return { rows, routine: { rot, days: Object.fromEntries(p.w.map(w => [w.n, w.d])) } };
+}
+
+/* ---------- the generator ---------- */
+// Candidates per movement slot, best first. need = equipment keys all required ([] = bodyweight).
+// kind: c = main compound, a = accessory, b = bodyweight, t = timed hold. r = starting-load ratio of bodyweight (per hand for dumbbells).
+const X = (n, need, kind, r) => ({ n, need, kind, r });
+const SLOTS = {
+  squat: [X("Barbell Squat", ["bb"], "c", .6), X("Hack Squat", ["mach"], "c"), X("Leg Press", ["mach"], "c"), X("Goblet Squat", ["db"], "a", .2), X("Goblet Squat", ["kb"], "a", .2), X("Bulgarian Split Squat", [], "b"), X("Bodyweight Squat", [], "b")],
+  dead: [X("Deadlift", ["bb"], "c", .8), X("Trap Bar Deadlift", ["mach"], "c"), X("Dumbbell Romanian Deadlift", ["db"], "a", .25), X("Kettlebell Swing", ["kb"], "a"), X("Single-Leg Romanian Deadlift", [], "b")],
+  hinge: [X("Romanian Deadlift", ["bb"], "c", .6), X("Dumbbell Romanian Deadlift", ["db"], "a", .25), X("Cable Pull-Through", ["cable"], "a"), X("Kettlebell Swing", ["kb"], "a"), X("Band Good Morning", ["band"], "a"), X("Single-Leg Romanian Deadlift", [], "b")],
+  hpush: [X("Bench Press", ["bb", "bench"], "c", .5), X("Dumbbell Bench Press", ["db", "bench"], "c", .2), X("Machine Chest Press", ["mach"], "c"), X("Dumbbell Floor Press", ["db"], "a", .18), X("Dips", ["dip"], "b"), X("Push-Up", [], "b")],
+  incline: [X("Incline Dumbbell Press", ["db", "bench"], "c", .16), X("Incline Bench Press", ["bb", "bench"], "c", .4), X("Cable Crossover", ["cable"], "a"), X("Dips", ["dip"], "b"), X("Band Chest Press", ["band"], "a"), X("Decline Push-Up", [], "b")],
+  vpush: [X("Overhead Press", ["bb"], "c", .35), X("Seated Dumbbell Press", ["db"], "c", .14), X("Machine Shoulder Press", ["mach"], "c"), X("Kettlebell Press", ["kb"], "a"), X("Band Overhead Press", ["band"], "a"), X("Pike Push-Up", [], "b")],
+  hpull: [X("Bent Over Row", ["bb"], "c", .45), X("Seated Cable Row", ["cable"], "c"), X("Chest-Supported Dumbbell Row", ["db", "bench"], "c", .2), X("Dumbbell Row", ["db"], "a", .22), X("Kettlebell Row", ["kb"], "a"), X("Inverted Row", ["bar"], "b"), X("Band Row", ["band"], "a"), X("Table Row", ["home"], "b")],
+  vpull: [X("Pull-Up", ["bar"], "b"), X("Lat Pulldown", ["cable"], "c"), X("Band-Assisted Pull-Up", ["bar", "band"], "b"), X("Band Pulldown", ["band"], "a"), X("Dumbbell Pullover", ["db"], "a", .12), X("Doorframe Row", ["home"], "b")],
+  lunge: [X("Dumbbell Walking Lunge", ["db"], "a", .12), X("Barbell Reverse Lunge", ["bb"], "a", .3), X("Step-Up", [], "b"), X("Reverse Lunge", [], "b")],
+  quad: [X("Leg Extension", ["mach"], "a"), X("Cable Split Squat", ["cable"], "a"), X("Sissy Squat", [], "b"), X("Wall Sit", [], "t")],
+  ham: [X("Leg Curl", ["mach"], "a"), X("Nordic Curl", [], "b"), X("Slider Leg Curl", [], "b")],
+  glute: [X("Hip Thrust", ["bb", "bench"], "c", .6), X("Dumbbell Hip Thrust", ["db", "bench"], "a", .2), X("Single-Leg Glute Bridge", [], "b")],
+  calf: [X("Standing Calf Raise", ["mach"], "a"), X("Dumbbell Calf Raise", ["db"], "a"), X("Single-Leg Calf Raise", [], "b")],
+  biceps: [X("Barbell Curl", ["bb"], "a"), X("Dumbbell Curl", ["db"], "a"), X("Cable Curl", ["cable"], "a"), X("Chin-Up", ["bar"], "b"), X("Band Curl", ["band"], "a")],
+  triceps: [X("Triceps Pushdown", ["cable"], "a"), X("Overhead Dumbbell Extension", ["db"], "a"), X("Dips", ["dip"], "b"), X("Band Pushdown", ["band"], "a"), X("Diamond Push-Up", [], "b")],
+  lateral: [X("Lateral Raise", ["db"], "a"), X("Cable Lateral Raise", ["cable"], "a"), X("Band Lateral Raise", ["band"], "a")],
+  rear: [X("Face Pull", ["cable"], "a"), X("Band Pull-Apart", ["band"], "a"), X("Rear Delt Fly", ["db"], "a"), X("Prone Y-Raise", [], "b")],
+  core: [X("Hanging Leg Raise", ["bar"], "b"), X("Cable Crunch", ["cable"], "a"), X("Ab Wheel Rollout", [], "b"), X("Plank", [], "t")],
+};
+// Workouts as slot lists, most important first; trimmed to fit the session length. "slot:1" = the second-best option.
+const TPL = {
+  "Full Body A": ["squat", "hpush", "hpull", "vpush", "hinge", "lateral", "core"],
+  "Full Body B": ["dead", "vpull", "incline", "lunge", "triceps", "biceps", "calf"],
+  "Full Body C": ["squat:1", "hpush:1", "hpull:1", "glute", "rear", "biceps:1", "core:1"],
+  "Upper A": ["hpush", "hpull", "vpush", "vpull", "lateral", "biceps", "triceps"],
+  "Lower A": ["squat", "hinge", "quad", "ham", "calf", "core", "glute"],
+  "Upper B": ["incline", "vpull", "hpull:1", "vpush:1", "rear", "triceps:1", "biceps:1"],
+  "Lower B": ["dead", "lunge", "glute", "ham", "quad", "calf", "core:1"],
+  "Push": ["hpush", "vpush", "incline", "lateral", "triceps", "triceps:1", "lateral:1"],
+  "Pull": ["vpull", "hpull", "hpull:1", "rear", "biceps", "biceps:1", "core"],
+  "Legs": ["squat", "hinge", "lunge", "quad", "ham", "calf", "core:1"],
+  "Push B": ["vpush", "incline", "hpush:1", "lateral", "triceps:1", "triceps", "rear"],
+  "Pull B": ["dead", "vpull:1", "hpull", "rear", "biceps:1", "biceps", "core:1"],
+  "Legs B": ["squat:1", "glute", "lunge", "ham", "quad", "calf", "core"],
+};
+const SPLITS = {
+  2: ["Full Body (2 days)", ["Full Body A", "Full Body B"], [1, 4]],
+  3: ["Full Body (3 days)", ["Full Body A", "Full Body B", "Full Body C"], [1, 3, 5]],
+  "3x": ["Push / Pull / Legs (3 days)", ["Push", "Pull", "Legs"], [1, 3, 5]],
+  4: ["Upper / Lower (4 days)", ["Upper A", "Lower A", "Upper B", "Lower B"], [1, 2, 4, 5]],
+  5: ["Upper / Lower + Push / Pull / Legs (5 days)", ["Upper A", "Lower A", "Push", "Pull", "Legs"], [1, 2, 4, 5, 6]],
+  6: ["Push / Pull / Legs (6 days)", ["Push", "Pull", "Legs", "Push B", "Pull B", "Legs B"], [1, 2, 3, 4, 5, 6]],
+};
+const PER = { 30: 4, 45: 5, 60: 6, 75: 7 };
+
+export function recommend(p) {
+  const days = Math.min(6, Math.max(2, p.days || 3)), exp = p.experience || "new", eq = new Set([...(p.equipment || []), ...(p.location === "home" ? ["home"] : [])]);
+  const key = days === 3 && exp !== "new" ? "3x" : days === 6 && exp === "new" ? 4 : days;
+  const [name, wos, wd] = SPLITS[key], per = PER[p.minutes] || 5;
+  const bw = p.weight_kg, sexF = p.sex === "f" ? .65 : p.sex === "x" ? .8 : 1, expF = { new: 1, mid: 1.35, adv: 1.7 }[exp];
+  const has = c => c.need.every(k => eq.has(k));
+  const round = (v, step) => Math.max(step, Math.round(v / step) * step);
+  const target = (c, slot, first) => {
+    if (c.kind === "t") return "3 × 30–60";
+    if (c.kind === "b") return exp === "new" ? "3 × 6–12" : "3 × 8–15";
+    if (c.kind === "c") {
+      if (slot === "dead") return exp === "new" ? "2 × 5–8" : "3 × 3–6";
+      if (exp === "adv" && first) return "4 × 4–6";
+      return exp === "new" ? "3 × 8–12" : first ? "4 × 6–8" : "3 × 6–10";
+    }
+    return exp === "new" ? "2 × 10–15" : "3 × 10–15";
+  };
+  const load = c => {
+    if (c.kind === "b" || c.kind === "t") return c.n.includes("Band") ? "" : "BW";
+    if (!c.r || !bw) return "";
+    const perHand = c.need.includes("db") || c.n.startsWith("Goblet");
+    return String(round(bw * c.r * sexF * expF, perHand ? 2 : 2.5));
+  };
+  const w = wos.map((n, i) => {
+    const used = new Set(), xs = [];
+    for (const s of TPL[n]) {
+      if (xs.length >= per) break;
+      const [slot, alt] = s.split(":"); let opts = SLOTS[slot].filter(has).filter(c => !used.has(c.n));
+      if (slot === "vpull" && exp === "new") opts = [...opts.filter(c => c.kind !== "b"), ...opts.filter(c => c.kind === "b")]; // pulldown before pull-ups for beginners
+      const c = opts[+alt || 0] || opts[0]; if (!c) continue;
+      used.add(c.n); xs.push([c.n, target(c, slot, xs.length === 0), load(c)]);
+    }
+    return { n, d: wd[i], xs };
+  });
+  const PLACE = { gym: "at the gym", homegym: "in your home gym", street: "at the street gym", home: "at home" };
+  const freq = /Full Body/.test(name) ? ({ 2: "twice", 3: "three times" }[days]) : key === "3x" ? "once" : "twice";
+  const why = `${{ new: "As you're starting out", mid: "With some training behind you", adv: "As an experienced lifter" }[exp]}, ${days === 6 && exp === "new" ? "4 days is a better start than 6, so this uses Upper / Lower (add days later), and " : ""}this trains every muscle ${freq} a week in about ${p.minutes || 45} minutes, ${eq.size && !(eq.size === 1 && eq.has("home")) ? "using what you have " + (PLACE[p.location] || "") : "using only your bodyweight"}.`;
+  return { name, why, w, loads: !!bw && w.some(x => x.xs.some(e => /^\d/.test(e[2]))) };
+}

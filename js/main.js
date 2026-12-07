@@ -1,7 +1,7 @@
 // FitRPG shell: setup / unlock screens, the bottom tab bar, sync status and settings.
 import * as store from "./store.js";
 import { $, esc, toast } from "./core.js";
-import * as program from "./program.js?v=5";
+import * as program from "./program.js?v=6";
 
 const ICON = {
   today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
@@ -73,10 +73,21 @@ async function enter(user) {
   await store.start(user.id);
   train = await import("./train.js");
   await train.mount($("#v-train"));
-  const fresh = store.count("program") === 0;
-  if (fresh) { view = "program"; show(); }
-  const tour = await import("./tour.js?v=4");
-  if (!tour.seen(user.id)) setTimeout(() => { if (!fresh) { view = "train"; show(); } tour.start(user.id); }, 400);
+  if (store.count("program") === 0) return onboarding();
+  afterSetup();
+}
+async function afterSetup(to) {
+  if (to) { view = to; show(); }
+  const tour = await import("./tour.js?v=6");
+  if (!tour.seen(me.id)) setTimeout(() => { if (!to) { view = "train"; show(); } tour.start(me.id); }, 400);
+}
+let ob = null;
+async function onboarding() {
+  ob = await import("./onboard.js?v=6");
+  ["v-train", "v-program", "v-settings"].forEach(id => $("#" + id).hidden = true);
+  let box = $("#v-onboard"); if (!box) { box = document.createElement("section"); box.id = "v-onboard"; main.append(box); }
+  box.hidden = false; document.body.classList.remove("hasdock"); view = "onboard"; scrollTo(0, 0);
+  ob.start(box, result => { box.hidden = true; box.innerHTML = ""; document.body.classList.add("hasdock"); afterSetup(result === "plan" ? "train" : "program"); });
 }
 function show() {
   $("#v-train").hidden = view !== "train"; $("#v-settings").hidden = view !== "settings"; $("#v-program").hidden = view !== "program";
@@ -95,10 +106,11 @@ function settings() {
     <textarea id="imp" rows="4" placeholder="Paste here"></textarea><div class="acts"><button class="btn pri" data-a="import">Import</button></div></div>
   <div class="card"><h2><span>Theme</span></h2><div class="chips cwrap">${[["telemetry", "Telemetry"], ["telemetry-light", "Telemetry Light"], ["glass", "Liquid Glass"], ["glass-light", "Glass Light"]].map(([k, l]) => `<button class="chipb ${document.documentElement.dataset.skin === k ? "on" : ""}" data-theme-pick="${k}">${l}</button>`).join("")}</div></div>
   <div class="card"><h2><span>Accent colour</span></h2><div class="accents">${ACCENTS.map(([k, l, c]) => `<button class="acc ${(localStorage.getItem("il-accent") || "") === k ? "on" : ""}" data-accent="${k}" aria-label="${l}" title="${l}"><i style="background:${c || "conic-gradient(#ff5a1f 0 25%,#2f7bff 0 50%,#12b5a6 0 75%,#8b5cf6 0)"}"></i><span>${l}</span></button>`).join("")}</div></div>
-  <div class="card"><h2><span>Account</span></h2><div class="acts"><button class="btn" data-a="tour">Take the tour</button><button class="btn" data-a="signout">Sign out</button></div></div>
+  <div class="card"><h2><span>Account</span></h2><div class="acts"><button class="btn" data-a="tour">Take the tour</button><button class="btn" data-a="onboard">Redo setup questions</button><button class="btn" data-a="signout">Sign out</button></div></div>
   <div class="note small" style="text-align:center;margin:18px 0 120px">Your training log is private to your account (Supabase, Sydney).</div>`;
 }
 document.addEventListener("click", async e => {
+  if (view === "onboard") { if (ob) ob.onClick(e); return; }
   const ac = e.target.closest("[data-accent]"); if (ac) { try { localStorage.setItem("il-accent", ac.dataset.accent); } catch { } applyAccent(); settings(); return; }
   const tp = e.target.closest("[data-theme-pick]"); if (tp) { document.documentElement.dataset.skin = tp.dataset.themePick; document.documentElement.style.colorScheme = /light$/.test(tp.dataset.themePick) ? "light" : "dark"; applyAccent(); try { localStorage.setItem("il-theme", tp.dataset.themePick); } catch { } settings(); return; }
   const a = e.target.closest("[data-a]"); if (a) {
@@ -109,7 +121,8 @@ document.addEventListener("click", async e => {
       if (!o || o.kind !== "fitrpg-export" || !o.docs) return toast("That doesn't look like a Brain OS export");
       const added = store.importDocs(o.docs); $("#imp").value = ""; toast(`Imported ${added} entries`); settings();
     }
-    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=4")).start(me.id); }
+    if (k === "onboard") { onboarding(); return; }
+    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=6")).start(me.id); }
     if (k === "signout") { await store.syncNow().catch(() => { }); store.clearLocal(); await store.auth.signOut(); location.reload(); }
     return;
   }

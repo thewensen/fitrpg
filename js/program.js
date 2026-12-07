@@ -43,12 +43,12 @@ function render() {
       <button class="tplhead" data-p="open" data-n="${esc(n)}"><b>${esc(n)}</b><span>${rs.length} exercises${r.rot.includes(n) ? "" : " · not in routine"}</span><i>${op ? "▾" : "▸"}</i></button>
       ${op ? `<div class="tplbody">
         ${rs.map((x, i) => { const t = parse(x.target); return `<div class="exr">
-          <div class="exn"><b>${esc(x.exercise)}</b><span>${esc(x.note || "")}</span></div>
+          <div class="exn"><b>${esc(x.exercise)}</b><span>${x.note ? "Last result: " + esc(x.note) : "No sessions yet"}</span></div>
           <div class="exf">
             <label>Sets<input type="number" min="1" max="10" inputmode="numeric" value="${t.sets}" data-pi="sets" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
             <label>Reps<input type="text" inputmode="numeric" value="${t.lo}${t.hi !== t.lo ? "–" + t.hi : ""}" data-pi="reps" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
             <label>Load<input type="text" value="${esc(x.load || "")}" placeholder="kg or BW" data-pi="load" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
-            <label class="wide">Note<input type="text" value="${esc(x.note || "")}" data-pi="note" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
+
           </div>
           <div class="exa"><button class="ib" data-p="up" data-n="${esc(n)}" data-i="${i}" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button class="ib" data-p="down" data-n="${esc(n)}" data-i="${i}" ${i < rs.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button class="ib" data-p="del" data-n="${esc(n)}" data-x="${esc(x.exercise)}" aria-label="Remove exercise">✕</button></div>
         </div>`; }).join("") || `<div class="note">No exercises yet.</div>`}
@@ -99,7 +99,6 @@ export function onChange(e) {
   if (k === "sets") r.target = fmtT(Math.max(1, Math.min(10, +t.value || 1)), cur.lo, cur.hi);
   if (k === "reps") { const m = t.value.match(/(\d+)\s*(?:[–-]\s*(\d+))?/); if (m) r.target = fmtT(cur.sets, +m[1], +(m[2] || m[1])); }
   if (k === "load") r.load = t.value.trim();
-  if (k === "note") r.note = t.value.trim();
   P.dirty = true; const sb = P.el.querySelector(".savebar"); if (!sb) render(); return true;
 }
 export function onSubmit(e) {
@@ -113,7 +112,7 @@ export function onSubmit(e) {
     const n = f.dataset.n, x = f.x.value.trim().slice(0, 60); if (!x) return true;
     if (row(n, x)) { toast("Already in this template"); return true; }
     const lib = EXLIB.find(z => z[0].toLowerCase() === x.toLowerCase()), bw = lib && lib[2] === "Bodyweight";
-    P.rows.push({ session: n, exercise: lib ? lib[0] : x, order: rowsOf(n).length + 1, target: "3 × 8–12", load: bw ? "BW" : "", note: "New", next: false, due: "" });
+    P.rows.push({ session: n, exercise: lib ? lib[0] : x, order: rowsOf(n).length + 1, target: "3 × 8–12", load: bw ? "BW" : "", note: "", next: false, due: "" });
     touch(); return true;
   }
   return false;

@@ -1,6 +1,7 @@
 // Onboarding for new users: a few questions, then a recommended plan built from the answers.
 import { db } from "./store.js";
 import { esc } from "./core.js";
+import * as theme from "./theme.js?v=7";
 
 /* ---------- questions ---------- */
 const EQ = [
@@ -18,6 +19,7 @@ const Q = [
   { k: "exp", t: "How long have you been training?", opts: [["new", "Just starting", "Less than 6 months"], ["mid", "Some experience", "6 months to 2 years"], ["adv", "Experienced", "More than 2 years"]] },
   { k: "where", t: "Where do you usually train?", opts: Object.entries(WHERE).map(([k, v]) => [k, v[0], v[1]]) },
   { k: "eq", t: "What equipment can you use?", s: "Pick everything you have access to.", multi: true },
+  { k: "look", t: "Make it yours", s: "Pick the colours that match how you train. You can change them any time in Settings." },
   { k: "mode", t: "How do you want to start?", opts: [["rec", "Recommend a plan", "Built from your answers"], ["own", "I'll build my own", "Start with an empty program"]] },
   { k: "days", t: "How many days a week can you train?", opts: [2, 3, 4, 5, 6].map(n => [String(n), n + " days", ""]) },
   { k: "mins", t: "How long can each session be?", opts: [["30", "30 min", ""], ["45", "45 min", ""], ["60", "60 min", ""], ["75", "75 min or more", ""]] },
@@ -34,10 +36,11 @@ function draw() {
     <label class="lbl">Sex</label><div class="obopts row3">${[["m", "Male"], ["f", "Female"], ["x", "Prefer not to say"]].map(([k, l]) => `<button class="obopt ${a.sex === k ? "on" : ""}" data-ob="sex" data-v="${k}"><b>${l}</b></button>`).join("")}</div>
     <div class="obrow"><div><label class="lbl">Height (cm)</label><input id="obh" type="number" inputmode="numeric" min="120" max="230" value="${esc(a.h)}" placeholder="175"></div>
     <div><label class="lbl">Weight (kg)</label><input id="obw" type="number" inputmode="decimal" min="30" max="250" step="0.1" value="${esc(a.w)}" placeholder="75"></div></div>`;
+  else if (q.k === "look") body = theme.pickerHTML(true);
   else if (q.multi) body = `<div class="obopts grid2">${EQ.map(([k, l]) => `<button class="obopt ${a.eq.includes(k) ? "on" : ""}" data-ob="eq" data-v="${k}"><b>${l}</b></button>`).join("")}</div>
     <div class="note small" style="margin-top:10px">Nothing ticked means bodyweight only.</div>`;
   else body = `<div class="obopts">${q.opts.map(([k, l, d]) => `<button class="obopt ${a[q.k] === k ? "on" : ""}" data-ob="${q.k}" data-v="${k}"><b>${l}</b>${d ? `<span>${d}</span>` : ""}</button>`).join("")}</div>`;
-  const ok = q.k === "body" ? !!a.sex : q.multi ? true : !!a[q.k];
+  const ok = q.k === "body" ? !!a.sex : q.multi || q.k === "look" ? true : !!a[q.k];
   O.el.innerHTML = `<div class="gate ob">
     <div class="obbar"><i style="width:${Math.round((O.step + 1) / n * 100)}%"></i></div>
     <div class="obn">Step ${O.step + 1} of ${n}</div>
@@ -52,6 +55,7 @@ function readBody() { const h = document.getElementById("obh"), w = document.get
 export function onClick(e) {
   if (!O.el || !O.el.contains(e.target)) return false;
   if (O.preview) return previewClick(e);
+  if (theme.onClick(e, draw)) { O.themed = true; return true; }
   const b = e.target.closest("[data-ob]"); if (!b) return true;
   const k = b.dataset.ob, v = b.dataset.v;
   readBody();
@@ -71,7 +75,7 @@ export function onClick(e) {
 
 async function finish() {
   const a = O.a, profile = { sex: a.sex, height_cm: +a.h || null, weight_kg: +a.w || null, experience: a.exp, location: a.where, equipment: a.eq, mode: a.mode, days: +a.days || null, minutes: +a.mins || null, updated: new Date().toISOString() };
-  try { await db.doc("settings/profile").set(profile); } catch { }
+  try { await db.doc("settings/profile").set(profile); await db.doc("settings/theme").set({ ...theme.current(), updated: profile.updated }); } catch { }
   if (a.mode === "own") return O.done("own");
   O.plan = recommend(profile); O.preview = true; preview();
 }

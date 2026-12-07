@@ -1,7 +1,7 @@
 // FitRPG shell: setup / unlock screens, the bottom tab bar, sync status and settings.
 import * as store from "./store.js";
 import { $, esc, toast } from "./core.js";
-import * as program from "./program.js?v=6";
+import * as program from "./program.js?v=7";
 
 const ICON = {
   today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
@@ -11,17 +11,8 @@ const ICON = {
   settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
 };
 const STATUS = { idle: ["", ""], syncing: ["Syncing…", "busy"], synced: ["Synced", "ok"], pending: ["Saving…", "busy"], offline: ["Offline", "warn"], "offline-pending": ["Offline · will sync", "warn"], error: ["Sync failed · retrying", "bad"], auth: ["GitHub token needed", "bad"] };
-// Accent colour: overrides the theme's own accent ("" = theme default)
-const ACCENTS = [["", "Theme", ""], ["lava", "Lava", "#ff5a1f"], ["red", "Racing red", "#e10600"], ["gold", "Gold", "#e0a526"], ["volt", "Volt", "#c6f432"], ["teal", "Teal", "#12b5a6"], ["blue", "Electric", "#2f7bff"], ["violet", "Violet", "#8b5cf6"], ["pink", "Pink", "#ff4f8b"]];
-function applyAccent() {
-  const r = document.documentElement, k = localStorage.getItem("il-accent") || "", a = ACCENTS.find(x => x[0] === k);
-  for (const v of ["--tint", "--fill", "--on-fill", "--on-tint", "--thumb"]) r.style.removeProperty(v);
-  if (!a || !a[2]) return;
-  const h = a[2], n = parseInt(h.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255, on = lum > 0.6 ? "#0a0b0d" : "#ffffff";
-  r.style.setProperty("--tint", h, "important"); r.style.setProperty("--fill", h, "important"); r.style.setProperty("--thumb", h, "important");
-  r.style.setProperty("--on-fill", on, "important"); r.style.setProperty("--on-tint", on, "important");
-}
-applyAccent();
+import * as theme from "./theme.js?v=7";
+theme.apply();
 let train = null, view = "train", me = null;
 const main = $("#app");
 
@@ -71,6 +62,7 @@ async function enter(user) {
   main.innerHTML = `<section id="v-train"></section><section id="v-program" hidden></section><section id="v-settings" hidden></section>`;
   document.body.classList.add("hasdock");
   await store.start(user.id);
+  try { const t = await store.db.doc("settings/theme").get(); if (t.exists && t.data().p) theme.apply(t.data()); } catch { }
   train = await import("./train.js");
   await train.mount($("#v-train"));
   if (store.count("program") === 0) return onboarding();
@@ -78,12 +70,12 @@ async function enter(user) {
 }
 async function afterSetup(to) {
   if (to) { view = to; show(); }
-  const tour = await import("./tour.js?v=6");
+  const tour = await import("./tour.js?v=7");
   if (!tour.seen(me.id)) setTimeout(() => { if (!to) { view = "train"; show(); } tour.start(me.id); }, 400);
 }
 let ob = null;
 async function onboarding() {
-  ob = await import("./onboard.js?v=6");
+  ob = await import("./onboard.js?v=7");
   ["v-train", "v-program", "v-settings"].forEach(id => $("#" + id).hidden = true);
   let box = $("#v-onboard"); if (!box) { box = document.createElement("section"); box.id = "v-onboard"; main.append(box); }
   box.hidden = false; document.body.classList.remove("hasdock"); view = "onboard"; scrollTo(0, 0);
@@ -104,15 +96,13 @@ function settings() {
     <div class="acts"><button class="btn" data-a="sync">Sync now</button></div></div>
   <div class="card"><h2><span>Import from Brain OS</span></h2><div class="note small">In Brain OS, open Settings and tap <b>Copy training data for FitRPG</b>, then paste here. Existing entries are kept; only missing ones are added.</div>
     <textarea id="imp" rows="4" placeholder="Paste here"></textarea><div class="acts"><button class="btn pri" data-a="import">Import</button></div></div>
-  <div class="card"><h2><span>Theme</span></h2><div class="chips cwrap">${[["telemetry", "Telemetry"], ["telemetry-light", "Telemetry Light"], ["glass", "Liquid Glass"], ["glass-light", "Glass Light"]].map(([k, l]) => `<button class="chipb ${document.documentElement.dataset.skin === k ? "on" : ""}" data-theme-pick="${k}">${l}</button>`).join("")}</div></div>
-  <div class="card"><h2><span>Accent colour</span></h2><div class="accents">${ACCENTS.map(([k, l, c]) => `<button class="acc ${(localStorage.getItem("il-accent") || "") === k ? "on" : ""}" data-accent="${k}" aria-label="${l}" title="${l}"><i style="background:${c || "conic-gradient(#ff5a1f 0 25%,#2f7bff 0 50%,#12b5a6 0 75%,#8b5cf6 0)"}"></i><span>${l}</span></button>`).join("")}</div></div>
+  <div class="card"><h2><span>Theme</span></h2><div class="note small">Pick the profile that fits how you train, then fine-tune the three colours if you like.</div><div id="tpick">${theme.pickerHTML()}</div></div>
   <div class="card"><h2><span>Account</span></h2><div class="acts"><button class="btn" data-a="tour">Take the tour</button><button class="btn" data-a="onboard">Redo setup questions</button><button class="btn" data-a="signout">Sign out</button></div></div>
   <div class="note small" style="text-align:center;margin:18px 0 120px">Your training log is private to your account (Supabase, Sydney).</div>`;
 }
 document.addEventListener("click", async e => {
   if (view === "onboard") { if (ob) ob.onClick(e); return; }
-  const ac = e.target.closest("[data-accent]"); if (ac) { try { localStorage.setItem("il-accent", ac.dataset.accent); } catch { } applyAccent(); settings(); return; }
-  const tp = e.target.closest("[data-theme-pick]"); if (tp) { document.documentElement.dataset.skin = tp.dataset.themePick; document.documentElement.style.colorScheme = /light$/.test(tp.dataset.themePick) ? "light" : "dark"; applyAccent(); try { localStorage.setItem("il-theme", tp.dataset.themePick); } catch { } settings(); return; }
+  if (theme.onClick(e, () => { const t = $("#tpick"); if (t) t.innerHTML = theme.pickerHTML(); saveTheme(); })) return;
   const a = e.target.closest("[data-a]"); if (a) {
     const k = a.dataset.a;
     if (k === "sync") { await store.syncNow(); toast("Synced"); }
@@ -122,7 +112,7 @@ document.addEventListener("click", async e => {
       const added = store.importDocs(o.docs); $("#imp").value = ""; toast(`Imported ${added} entries`); settings();
     }
     if (k === "onboard") { onboarding(); return; }
-    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=6")).start(me.id); }
+    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=7")).start(me.id); }
     if (k === "signout") { await store.syncNow().catch(() => { }); store.clearLocal(); await store.auth.signOut(); location.reload(); }
     return;
   }
@@ -135,7 +125,9 @@ document.addEventListener("click", async e => {
   if (train && view === "train") train.onClick(e);
 });
 document.addEventListener("change", e => { if (view === "program") program.onChange(e); });
-document.addEventListener("input", e => { if (train && view === "train" && train.onInput) train.onInput(e); });
+let themeT;
+function saveTheme() { clearTimeout(themeT); themeT = setTimeout(() => store.db.doc("settings/theme").set({ ...theme.current(), updated: new Date().toISOString() }).catch(() => { }), 800); }
+document.addEventListener("input", e => { if (theme.onInput(e)) { saveTheme(); return; } if (train && view === "train" && train.onInput) train.onInput(e); });
 
 /* ---------- bottom tab bar mirrors the Train module's own tabs ---------- */
 let sig = "";

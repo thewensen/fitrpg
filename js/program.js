@@ -1,0 +1,131 @@
+// Program: build and edit workout templates and the weekly routine, in the app.
+// Templates live in program/targets (one row per exercise: session, exercise, order, target "3 × 8–12", load, note).
+// The routine (rotation order + weekday per template) lives in program/routine. Train reads both live.
+import { db } from "./store.js";
+import { esc, toast } from "./core.js";
+import { EXLIB } from "./exlib.js";
+
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DEF_ROUTINE = { rot: ["Upper A", "Lower B", "Upper B", "Lower A"], days: { "Upper A": 1, "Lower B": 2, "Upper B": 4, "Lower A": 5 } };
+const P = { rows: [], routine: null, open: null, el: null, dirty: false };
+const clone = o => JSON.parse(JSON.stringify(o));
+
+export function mount(el) {
+  P.el = el;
+  if (!P.sub) {
+    P.sub = true;
+    db.doc("program/targets").onSnapshot(d => { if (!P.dirty) { P.rows = d.exists ? clone(d.data().rows || []) : []; render(); } });
+    db.doc("program/routine").onSnapshot(d => { if (!P.dirty) { P.routine = d.exists ? clone(d.data()) : null; render(); } });
+  }
+  render();
+}
+const routine = () => P.routine || clone(DEF_ROUTINE);
+const templates = () => { const r = routine(), names = [...new Set(P.rows.map(x => x.session))]; return [...r.rot.filter(n => names.includes(n) || true), ...names.filter(n => !r.rot.includes(n))].filter((n, i, a) => a.indexOf(n) === i); };
+const rowsOf = n => P.rows.filter(r => r.session === n).sort((a, b) => a.order - b.order);
+const parse = t => { const m = String(t || "").match(/(\d+)\s*×\s*(\d+)(?:\s*[–-]\s*(\d+))?/); return m ? { sets: +m[1], lo: +m[2], hi: +(m[3] || m[2]) } : { sets: 3, lo: 8, hi: 12 }; };
+const fmtT = (s, lo, hi) => `${s} × ${lo}${hi && hi !== lo ? "–" + hi : ""}`;
+
+function render() {
+  if (!P.el) return;
+  const r = routine(), names = templates(), next = (P.rows.find(x => x.next) || {}).session || r.rot[0];
+  P.el.innerHTML = `<header class="top"><div><h1>Program</h1><div class="sub">${r.rot.length} workouts in rotation · next: ${esc(next || "—")}</div></div></header>
+  <div class="card"><h2><span>Weekly routine</span><span class="cnt">${r.rot.length}</span></h2>
+    <div class="note small">The order you train them in, and the usual day. After you finish one, the next in the list comes up.</div>
+    ${r.rot.map((n, i) => `<div class="prow2"><span class="pnum">${i + 1}</span><b>${esc(n)}</b>
+      <select data-pi="day" data-n="${esc(n)}" aria-label="Day for ${esc(n)}"><option value="">Any day</option>${WD.map((d, k) => `<option value="${k}" ${r.days[n] === k ? "selected" : ""}>${d}</option>`).join("")}</select>
+      <button class="ib" data-p="rup" data-i="${i}" aria-label="Move up" ${i ? "" : "disabled"}>↑</button><button class="ib" data-p="rdown" data-i="${i}" aria-label="Move down" ${i < r.rot.length - 1 ? "" : "disabled"}>↓</button>
+      <button class="ib" data-p="rnext" data-n="${esc(n)}" title="Make this the next workout" aria-label="Make next">${n === next ? "●" : "○"}</button>
+      <button class="ib" data-p="rrem" data-i="${i}" aria-label="Remove from routine">✕</button></div>`).join("") || `<div class="note">No workouts in the routine yet.</div>`}
+    ${names.filter(n => !r.rot.includes(n)).length ? `<div class="chips cwrap" style="margin-top:10px">${names.filter(n => !r.rot.includes(n)).map(n => `<button class="chipb" data-p="radd" data-n="${esc(n)}">+ ${esc(n)}</button>`).join("")}</div>` : ""}
+  </div>
+  <div class="card"><h2><span>Workout templates</span><span class="cnt">${names.length}</span></h2>
+    ${names.map(n => { const rs = rowsOf(n), op = P.open === n; return `<div class="tpl ${op ? "op" : ""}">
+      <button class="tplhead" data-p="open" data-n="${esc(n)}"><b>${esc(n)}</b><span>${rs.length} exercises${r.rot.includes(n) ? "" : " · not in routine"}</span><i>${op ? "▾" : "▸"}</i></button>
+      ${op ? `<div class="tplbody">
+        ${rs.map((x, i) => { const t = parse(x.target); return `<div class="exr">
+          <div class="exn"><b>${esc(x.exercise)}</b><span>${esc(x.note || "")}</span></div>
+          <div class="exf">
+            <label>Sets<input type="number" min="1" max="10" inputmode="numeric" value="${t.sets}" data-pi="sets" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
+            <label>Reps<input type="text" inputmode="numeric" value="${t.lo}${t.hi !== t.lo ? "–" + t.hi : ""}" data-pi="reps" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
+            <label>Load<input type="text" value="${esc(x.load || "")}" placeholder="kg or BW" data-pi="load" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
+            <label class="wide">Note<input type="text" value="${esc(x.note || "")}" data-pi="note" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
+          </div>
+          <div class="exa"><button class="ib" data-p="up" data-n="${esc(n)}" data-i="${i}" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button class="ib" data-p="down" data-n="${esc(n)}" data-i="${i}" ${i < rs.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button class="ib" data-p="del" data-n="${esc(n)}" data-x="${esc(x.exercise)}" aria-label="Remove exercise">✕</button></div>
+        </div>`; }).join("") || `<div class="note">No exercises yet.</div>`}
+        <form class="addx" data-pf="addx" data-n="${esc(n)}"><input name="x" list="exlist" placeholder="Add exercise (search or type your own)" autocomplete="off" required><button class="btn pri">Add</button></form>
+        <div class="acts"><button class="btn" data-p="rename" data-n="${esc(n)}">Rename</button><button class="btn" data-p="dup" data-n="${esc(n)}">Duplicate</button><button class="btn" data-p="deltpl" data-n="${esc(n)}">Delete template</button></div>
+      </div>` : ""}</div>`; }).join("")}
+    <form class="addx" data-pf="newtpl" style="margin-top:12px"><input name="n" placeholder="New template name, e.g. Push Day" autocomplete="off" required maxlength="40"><button class="btn pri">Create</button></form>
+  </div>
+  ${P.dirty ? `<div class="savebar"><span>Unsaved changes</span><button class="btn" data-p="discard">Discard</button><button class="btn pri" data-p="save">Save program</button></div>` : ""}
+  <datalist id="exlist">${[...new Set([...P.rows.map(r => r.exercise), ...EXLIB.map(x => x[0])])].map(x => `<option value="${esc(x)}">`).join("")}</datalist>`;
+}
+
+const touch = () => { P.dirty = true; render(); };
+function ensureRoutine() { if (!P.routine) P.routine = clone(DEF_ROUTINE); return P.routine; }
+function renumber(n) { rowsOf(n).forEach((r, i) => r.order = i + 1); }
+function row(n, x) { return P.rows.find(r => r.session === n && r.exercise === x); }
+function renameIn(oldN, newN) {
+  P.rows.forEach(r => { if (r.session === oldN) r.session = newN; });
+  const rt = ensureRoutine(); rt.rot = rt.rot.map(x => x === oldN ? newN : x); if (oldN in rt.days) { rt.days[newN] = rt.days[oldN]; delete rt.days[oldN]; }
+}
+
+export function onClick(e) {
+  const b = e.target.closest("[data-p]"); if (!b || !P.el.contains(b)) return false;
+  const k = b.dataset.p, n = b.dataset.n, i = +b.dataset.i;
+  if (k === "open") { P.open = P.open === n ? null : n; render(); return true; }
+  if (k === "save") { save(); return true; }
+  if (k === "discard") { P.dirty = false; P.sub = false; mount(P.el); return true; }
+  const rt = ensureRoutine();
+  if (k === "rup" && i > 0) [rt.rot[i - 1], rt.rot[i]] = [rt.rot[i], rt.rot[i - 1]];
+  else if (k === "rdown" && i < rt.rot.length - 1) [rt.rot[i + 1], rt.rot[i]] = [rt.rot[i], rt.rot[i + 1]];
+  else if (k === "rrem") rt.rot.splice(i, 1);
+  else if (k === "radd") rt.rot.push(n);
+  else if (k === "rnext") P.rows.forEach(r => r.next = r.session === n);
+  else if (k === "up" || k === "down") { const rs = rowsOf(n), j = k === "up" ? i - 1 : i + 1; if (!rs[j]) return true; [rs[i].order, rs[j].order] = [rs[j].order, rs[i].order]; }
+  else if (k === "del") { P.rows = P.rows.filter(r => !(r.session === n && r.exercise === b.dataset.x)); renumber(n); }
+  else if (k === "rename") { const nn = (prompt("Rename template", n) || "").trim().slice(0, 40); if (!nn || nn === n) return true; if (templates().includes(nn)) { toast("That name is taken"); return true; } renameIn(n, nn); P.open = nn; }
+  else if (k === "dup") { let nn = n + " (copy)", c = 2; while (templates().includes(nn)) nn = n + " (copy " + c++ + ")"; P.rows.push(...rowsOf(n).map(r => ({ ...clone(r), session: nn, next: false, due: "" }))); P.open = nn; }
+  else if (k === "deltpl") { if (!confirm(`Delete the template "${n}"? Your logged sessions stay in history.`)) return true; P.rows = P.rows.filter(r => r.session !== n); rt.rot = rt.rot.filter(x => x !== n); delete rt.days[n]; P.open = null; }
+  else return false;
+  touch(); return true;
+}
+export function onChange(e) {
+  const t = e.target.closest("[data-pi]"); if (!t || !P.el.contains(t)) return false;
+  const k = t.dataset.pi, n = t.dataset.n;
+  if (k === "day") { const rt = ensureRoutine(); if (t.value === "") delete rt.days[n]; else rt.days[n] = +t.value; touch(); return true; }
+  const r = row(n, t.dataset.x); if (!r) return true;
+  const cur = parse(r.target);
+  if (k === "sets") r.target = fmtT(Math.max(1, Math.min(10, +t.value || 1)), cur.lo, cur.hi);
+  if (k === "reps") { const m = t.value.match(/(\d+)\s*(?:[–-]\s*(\d+))?/); if (m) r.target = fmtT(cur.sets, +m[1], +(m[2] || m[1])); }
+  if (k === "load") r.load = t.value.trim();
+  if (k === "note") r.note = t.value.trim();
+  P.dirty = true; const sb = P.el.querySelector(".savebar"); if (!sb) render(); return true;
+}
+export function onSubmit(e) {
+  const f = e.target.closest("[data-pf]"); if (!f || !P.el.contains(f)) return false;
+  e.preventDefault();
+  if (f.dataset.pf === "newtpl") {
+    const n = f.n.value.trim().slice(0, 40); if (!n) return true; if (templates().includes(n)) { toast("That name is taken"); return true; }
+    ensureRoutine().rot.push(n); P.open = n; touch(); return true;
+  }
+  if (f.dataset.pf === "addx") {
+    const n = f.dataset.n, x = f.x.value.trim().slice(0, 60); if (!x) return true;
+    if (row(n, x)) { toast("Already in this template"); return true; }
+    const lib = EXLIB.find(z => z[0].toLowerCase() === x.toLowerCase()), bw = lib && lib[2] === "Bodyweight";
+    P.rows.push({ session: n, exercise: lib ? lib[0] : x, order: rowsOf(n).length + 1, target: "3 × 8–12", load: bw ? "BW" : "", note: "New", next: false, due: "" });
+    touch(); return true;
+  }
+  return false;
+}
+async function save() {
+  const rt = ensureRoutine();
+  // a template that's in the routine but has no exercises can't be trained; keep it, but warn
+  const empty = rt.rot.filter(n => !rowsOf(n).length);
+  if (!P.rows.some(r => r.next) && rt.rot[0]) P.rows.forEach(r => r.next = r.session === rt.rot[0]);
+  try {
+    await db.doc("program/targets").set({ rows: P.rows, updated: new Date().toISOString() });
+    await db.doc("program/routine").set({ rot: rt.rot, days: rt.days, updated: new Date().toISOString() });
+    P.dirty = false; render(); toast(empty.length ? `Saved. Add exercises to: ${empty.join(", ")}` : "Program saved");
+  } catch { toast("Couldn't save the program"); }
+}

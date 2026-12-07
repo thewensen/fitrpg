@@ -4,8 +4,10 @@ import { esc, toast, getDb, hasMcp } from "./core.js";
 import { EXLIB } from "./exlib.js";
 
 const MESO_START = new Date("2026-10-26T00:00:00");
+// Routine: editable in the Program tab (program/routine). These are the defaults until one is saved.
 const ROT = ["Upper A", "Lower B", "Upper B", "Lower A"];
 const DAYS = { "Upper A": 1, "Lower B": 2, "Upper B": 4, "Lower A": 5 };
+function applyRoutine(r) { if (!r || !Array.isArray(r.rot) || !r.rot.length) return; ROT.length = 0; ROT.push(...r.rot); for (const k of Object.keys(DAYS)) delete DAYS[k]; Object.assign(DAYS, r.days || {}); }
 const RUN_DAYS = [3, 6];
 const PLAN = { 1: [8, 60, 120], 2: [6, 120, 120], 3: [5, 180, 120], 4: [4, 240, 120], 5: [3, 360, 120], 6: [3, 360, 120], 7: [2, 600, 120], 8: [1, 1200, 0] };
 const MUSCLE = { "Barbell squat": "Quads", "Romanian deadlift": "Hamstrings", "Smith standing calf raise": "Calves", "Cable crunch": "Abs", "Overhead cable triceps extension": "Triceps", "Bayesian cable curl": "Biceps", "Barbell bench press": "Chest", "Incline barbell bench press": "Chest", "Pull-ups": "Back", "Overhead press": "Shoulders", "Single-arm cable row": "Back", "Seated cable row": "Back", "Cable lateral raise": "Side delts", "Cable reverse fly": "Rear delts", "Cable crossover fly": "Chest", "Conventional deadlift": "Hamstrings" };
@@ -63,9 +65,10 @@ async function subscribe() {
   const got = { s: 0, t: 0, r: 0 }, done = () => { if (got.s && got.t && got.r) { D.ready = true; cache(); } render(); };
   db.collection("sessions").onSnapshot(q => { D.sessions = clone(q.docs.map(d => d.data()).filter(Boolean)); got.s = 1; done(); }, e => { D.err = "Couldn't load sessions (" + (e.code || "error") + ")."; render(); });
   db.collection("runs").onSnapshot(q => { D.runs = clone(q.docs.map(d => d.data()).filter(Boolean)).filter((r, i, a) => a.findIndex(x => x.date === r.date && x.plan_week === r.plan_week && x.session === r.session && x.source === r.source) === i); got.r = 1; done(); }, () => { got.r = 1; done(); });
+  db.doc("program/routine").onSnapshot(d => { if (d.exists) { applyRoutine(d.data()); if (D.ready) render(); } }, () => { });
   db.doc("program/targets").onSnapshot(d => { D.targets = d.exists ? clone(d.data()) : { rows: [] }; got.t = 1; done(); }, () => { got.t = 1; done(); });
 }
-const nextSession = () => ((D.targets?.rows || []).find(r => r.next) || {}).session || "Upper A";
+const nextSession = () => ((D.targets?.rows || []).find(r => r.next) || {}).session || ROT[0] || "Upper A";
 const isDeload = (d = today()) => (d >= "2026-11-30" && d <= "2026-12-06") || (d >= "2027-01-11" && d <= "2027-01-17");
 const targetsFor = s => (D.targets?.rows || []).filter(r => r.session === s).sort((a, b) => a.order - b.order)
   .map(r => isDeload() ? { ...r, target: String(r.target || "").replace(/^\s*\d+\s*×/, "2 ×"), note: "Deload · same load, stop ~3 reps short" } : r);
@@ -346,9 +349,9 @@ async function finishSession() {
       if (top && done.every(x => x.reps >= top)) { r.load = (max + STEP(r.exercise)) + sfx(r.load); r.note = "Up from " + max + " kg"; }
       else { r.load = max + sfx(r.load); r.note = "Beat " + reps.join(" / "); }
     }
-    const nextName = ROT[(ROT.indexOf(doc.session) + 1) % 4], base = new Date(doc.date + "T00:00:00");
+    const nextName = ROT[(ROT.indexOf(doc.session) + 1) % ROT.length], base = new Date(doc.date + "T00:00:00");
     for (const r of rows) { r.next = r.session === nextName; if (r.session === doc.session) { const d = new Date(base); d.setDate(d.getDate() + 7); r.due = iso(d); } }
-    const nd = new Date(base); do { nd.setDate(nd.getDate() + 1); } while (nd.getDay() !== DAYS[nextName]);
+    const nd = new Date(base); if (DAYS[nextName] == null) nd.setDate(nd.getDate() + 1); else do { nd.setDate(nd.getDate() + 1); } while (nd.getDay() !== DAYS[nextName]);
     for (const r of rows) if (r.session === nextName) r.due = iso(nd);
     try { await db.doc("program/targets").set({ rows, updated: new Date().toISOString() }); D.targets = { rows }; } catch { toast("Targets not saved"); }
   }
@@ -478,7 +481,7 @@ function bodySVG(L, side, target) {
 function planAhead(days) {
   const out = {}, d = new Date(today() + "T00:00:00"); let n = nextSession(), rn = nextRun(); const doneToday = D.sessions.some(x => x.date === today() && x.done);
   for (let i = 0; i < days; i++) { const ds = iso(d), wd = d.getDay();
-    if (DAYS[n] === wd && !(ds === today() && doneToday)) { (out[ds] = out[ds] || []).push({ t: "lift", s: n }); n = ROT[(ROT.indexOf(n) + 1) % 4]; }
+    if (DAYS[n] === wd && !(ds === today() && doneToday)) { (out[ds] = out[ds] || []).push({ t: "lift", s: n }); n = ROT[(ROT.indexOf(n) + 1) % ROT.length]; }
     if (RUN_DAYS.includes(wd) && !D.runs.some(r => r.date === ds)) { (out[ds] = out[ds] || []).push({ t: "run", s: `W${rn.w} S${rn.s}` }); rn = rn.s >= 2 ? { w: Math.min(8, rn.w + 1), s: 1 } : { w: rn.w, s: 2 }; }
     d.setDate(d.getDate() + 1); }
   return out;
@@ -701,7 +704,7 @@ function vToday() {
   const totS = exs.reduce((a, e) => a + nOf(tg, e), 0), doneS = exs.reduce((a, e) => a + Math.min(nOf(tg, e), doneOf(e).length), 0), doneE = exs.filter(finished).length;
   const mins = doc.started && !doc.done ? Math.round((Date.now() - new Date(doc.started)) / 60000) : 0, due = tg[0]?.due;
   let h = head(`${isDeload() ? "Deload week · " : ""}Week ${doc.week}${due && !ui.override ? " · due " + new Date(due + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}`);
-  h += `<div class="card"><div class="sess"><div><div class="lbl">Today's workout</div><select class="sesspick" data-tr-in="pick" aria-label="Workout">${[...ROT, "Custom"].map(r => `<option ${r === name ? "selected" : ""}>${r}</option>`).join("")}</select></div>
+  h += `<div class="card"><div class="sess"><div><div class="lbl">Today's workout</div><select class="sesspick" data-tr-in="pick" aria-label="Workout">${[...new Set([...ROT, ...(D.targets?.rows || []).map(r => r.session)]), "Custom"].map(r => `<option ${r === name ? "selected" : ""}>${r}</option>`).join("")}</select></div>
     <button class="btn ${doc.done ? "" : "pri"}" data-tr="finish" ${doc.done ? "disabled" : ""}>${doc.done ? "Saved" : "Finish"}</button></div>
     <div class="bar"><i style="width:${totS ? Math.round(doneS / totS * 100) : 0}%"></i></div>
     <div class="note">Exercise ${Math.min(doneE + 1, exs.length || 1)} of ${exs.length} · ${doneS}/${totS} sets${mins ? ` · ${mins} min` : ""}${doc.done ? ` · <span style="color:var(--good)">Complete</span>` : ""}</div>

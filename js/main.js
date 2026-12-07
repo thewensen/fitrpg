@@ -1,11 +1,13 @@
 // FitRPG shell: setup / unlock screens, the bottom tab bar, sync status and settings.
 import * as store from "./store.js";
 import { $, esc, toast } from "./core.js";
+import * as program from "./program.js";
 
 const ICON = {
   today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
   quest: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',
   progress: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  program: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
 };
 const STATUS = { idle: ["", ""], syncing: ["Syncing…", "busy"], synced: ["Synced", "ok"], pending: ["Saving…", "busy"], offline: ["Offline", "warn"], "offline-pending": ["Offline · will sync", "warn"], error: ["Sync failed · retrying", "bad"], auth: ["GitHub token needed", "bad"] };
@@ -59,6 +61,7 @@ document.addEventListener("submit", async e => {
     catch (err) { unlockView(err.code === "bad_password" ? "Wrong password." : "Couldn't unlock."); }
   }
   if (e.target.id === "tokF") { e.preventDefault(); store.token.set($("#tok2").value); const ok = await store.checkToken(); toast(ok === "ok" ? "Token saved" : "That token doesn't work"); if (ok !== "ok") store.token.clear(); else if (curKey) { try { meta = await store.saveTokenToMeta(meta, curKey); } catch { } } store.syncNow(); settings(); }
+  if (view === "program") { program.onSubmit(e); return; }
   if (train && view === "train" && train.onSubmit) train.onSubmit(e);
 });
 document.addEventListener("click", e => { if (e.target.closest("#retry")) boot(); });
@@ -68,7 +71,7 @@ async function enter(key, fresh) {
   curKey = key;
   await store.tokenFromMeta(meta, key);
   if (meta && !meta.tok && store.token.get() && navigator.onLine) { try { meta = await store.saveTokenToMeta(meta, key); } catch { } }
-  main.innerHTML = `<section id="v-train"></section><section id="v-settings" hidden></section>`;
+  main.innerHTML = `<section id="v-train"></section><section id="v-program" hidden></section><section id="v-settings" hidden></section>`;
   document.body.classList.add("hasdock");
   await store.start(key);
   train = await import("./train.js");
@@ -76,8 +79,8 @@ async function enter(key, fresh) {
   if (fresh || store.count("sessions") === 0) { view = "settings"; show(); toast("Storage ready. Import your history from Brain OS."); }
 }
 function show() {
-  $("#v-train").hidden = view !== "train"; $("#v-settings").hidden = view !== "settings";
-  if (view === "settings") settings(); else train.render();
+  $("#v-train").hidden = view !== "train"; $("#v-settings").hidden = view !== "settings"; $("#v-program").hidden = view !== "program";
+  if (view === "settings") settings(); else if (view === "program") program.mount($("#v-program")); else train.render();
   dock(); scrollTo(0, 0);
 }
 const pill = () => { const [t, c] = STATUS[store.status()] || ["", ""]; return t ? `<span class="sync ${c}">${t}</span>` : ""; };
@@ -111,12 +114,14 @@ document.addEventListener("click", async e => {
     return;
   }
   const d = e.target.closest("[data-dock]"); if (d) {
-    if (d.dataset.dock === "settings") { view = "settings"; show(); return; }
+    if (d.dataset.dock === "settings" || d.dataset.dock === "program") { view = d.dataset.dock; show(); return; }
     view = "train"; const nav = $("#v-train .appnav"), t = nav && nav.querySelectorAll("button")[+d.dataset.dock];
-    $("#v-train").hidden = false; $("#v-settings").hidden = true; if (t) t.click(); else train.render(); dock(); scrollTo(0, 0); return;
+    $("#v-train").hidden = false; $("#v-settings").hidden = true; $("#v-program").hidden = true; if (t) t.click(); else train.render(); dock(); scrollTo(0, 0); return;
   }
+  if (view === "program") { program.onClick(e); return; }
   if (train && view === "train") train.onClick(e);
 });
+document.addEventListener("change", e => { if (view === "program") program.onChange(e); });
 document.addEventListener("input", e => { if (train && view === "train" && train.onInput) train.onInput(e); });
 
 /* ---------- bottom tab bar mirrors the Train module's own tabs ---------- */
@@ -125,6 +130,7 @@ function dock() {
   const nav = $("#v-train .appnav"), tabs = nav ? [...nav.querySelectorAll("button")].map((b, i) => ({ i, l: b.textContent.trim(), on: view === "train" && b.classList.contains("on") })) : [];
   const s = view + tabs.map(t => t.l + t.on).join(); if (s === sig) return; sig = s;
   $("#dockIn").innerHTML = tabs.map(t => `<button class="dtab ${t.on ? "on" : ""}" data-dock="${t.i}"><svg viewBox="0 0 24 24">${ICON[t.l.toLowerCase()] || ICON.today}</svg><span>${esc(t.l)}</span></button>`).join("")
+    + `<button class="dtab ${view === "program" ? "on" : ""}" data-dock="program"><svg viewBox="0 0 24 24">${ICON.program}</svg><span>Program</span></button>`
     + `<button class="dtab ${view === "settings" ? "on" : ""}" data-dock="settings"><svg viewBox="0 0 24 24">${ICON.settings}</svg><span>Settings</span></button>`;
 }
 new MutationObserver(() => { if (train) dock(); }).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });

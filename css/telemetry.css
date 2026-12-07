@@ -25,54 +25,79 @@ html[data-skin=telemetry]{background:
   linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px) 0 0/24px 24px,
   linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px) 0 0/24px 24px,
   var(--bg)!important;background-attachment:fixed!important}
-html[data-skin=telemetry] body{background:transparent!important;color:var(--text);font-family:var(--font);font-feature-settings:"tnum" 1,"cv11" 1}
+html[data-skin^=telemetry] body{background:transparent!important;color:var(--text);font-family:var(--font);font-feature-settings:"tnum" 1,"cv11" 1}
 
 /* Type: condensed uppercase display, tabular data */
-html[data-skin=telemetry] :is(h1,h2,h3,.gate h1){font-family:var(--head)!important;text-transform:uppercase;letter-spacing:.02em;font-weight:700}
-html[data-skin=telemetry] header.top h1{font-size:40px!important;line-height:1!important;font-weight:800!important}
-html[data-skin=telemetry] header.top .sub{font-family:var(--mono)!important;font-size:11px!important;text-transform:uppercase;letter-spacing:.14em;color:var(--text-2)!important}
-html[data-skin=telemetry] header.top .sub::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--tint);margin-right:8px;vertical-align:1px;box-shadow:0 0 8px var(--tint)}
-html[data-skin=telemetry] .card h2{font-size:18px!important;letter-spacing:.06em}
-html[data-skin=telemetry] :is(.cnt,.r,.hrow span:last-child,.lr b,.delta,.stepper input,.repsin,.tt,.xpb,.sync,.tag){font-family:var(--mono)!important;font-variant-numeric:tabular-nums}
-html[data-skin=telemetry] :is(.lbl,.kicker){font-family:var(--mono)!important;text-transform:uppercase;letter-spacing:.14em;font-size:10.5px!important;color:var(--text-2)!important}
+html[data-skin^=telemetry] :is(h1,h2,h3,.gate h1){font-family:var(--head)!important;text-transform:uppercase;letter-spacing:.02em;font-weight:700}
+html[data-skin^=telemetry] header.top h1{font-size:40px!important;line-height:1!important;font-weight:800!important}
+html[data-skin^=telemetry] header.top .sub{font-family:var(--mono)!important;font-size:11px!important;text-transform:uppercase;letter-spacing:.14em;color:var(--text-2)!important}
+html[data-skin^=telemetry] header.top .sub::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--tint);margin-right:8px;vertical-align:1px;box-shadow:0 0 8px var(--tint)}
+html[data-skin^=telemetry] .card h2{font-size:18px!important;letter-spacing:.06em}
+html[data-skin^=telemetry] :is(.cnt,.r,.hrow span:last-child,.lr b,.delta,.stepper input,.repsin,.tt,.xpb,.sync,.tag){font-family:var(--mono)!important;font-variant-numeric:tabular-nums}
+html[data-skin^=telemetry] :is(.lbl,.kicker){font-family:var(--mono)!important;text-transform:uppercase;letter-spacing:.14em;font-size:10.5px!important;color:var(--text-2)!important}
 
 /* Panels: matte, hairline, corner ticks like an instrument cluster */
-html[data-skin=telemetry] :is(.card,.lcard,.tcard){position:relative;background:var(--pane)!important;border:1px solid var(--edge)!important;border-radius:var(--r-lg)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html[data-skin=telemetry] :is(.card,.lcard,.tcard)::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
+html[data-skin^=telemetry] :is(.card,.lcard,.tcard){position:relative;background:var(--pane)!important;border:1px solid var(--edge)!important;border-radius:var(--r-lg)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-skin^=telemetry] :is(.card,.lcard,.tcard)::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
   background:linear-gradient(var(--tint),var(--tint)) 0 0/14px 2px no-repeat,linear-gradient(var(--tint),var(--tint)) 0 0/2px 14px no-repeat;opacity:.85}
-html[data-skin=telemetry] :is(.card,.lcard,.tcard) :is(.stat,.mini){background:var(--pane-2)!important;border:1px solid var(--sep);border-radius:8px!important}
-html[data-skin=telemetry] .hrow,html[data-skin=telemetry] .row{border-color:var(--sep)!important}
+html[data-skin^=telemetry] :is(.card,.lcard,.tcard) :is(.stat,.mini){background:var(--pane-2)!important;border:1px solid var(--sep);border-radius:8px!important}
+html[data-skin^=telemetry] .hrow,html[data-skin^=telemetry] .row{border-color:var(--sep)!important}
 
 /* Controls: one signal colour */
-html[data-skin=telemetry] :is(.btn.pri,.btn.primary,button.primary,.btn.sel){background:var(--fill)!important;color:var(--on-fill)!important;border:0!important;border-radius:10px!important;box-shadow:0 0 0 1px rgba(255,90,31,.4),0 8px 22px rgba(255,90,31,.22)!important;
+html[data-skin^=telemetry] :is(.btn.pri,.btn.primary,button.primary,.btn.sel){background:var(--fill)!important;color:var(--on-fill)!important;border:0!important;border-radius:10px!important;box-shadow:0 0 0 1px rgba(255,90,31,.4),0 8px 22px rgba(255,90,31,.22)!important;
   font-family:var(--head)!important;text-transform:uppercase;letter-spacing:.08em;font-weight:700!important;font-size:17px!important}
-html[data-skin=telemetry] .btn:not(.pri):not(.primary){background:var(--pane-2)!important;border:1px solid var(--edge)!important;color:var(--text)!important;border-radius:10px!important}
-html[data-skin=telemetry] :is(.chipb,.segb){border:1px solid var(--edge)!important;background:transparent!important;color:var(--text-2)!important;border-radius:8px!important;font-weight:600}
-html[data-skin=telemetry] :is(.chipb.on,.segb.on){background:var(--text)!important;color:var(--bg)!important;border-color:var(--text)!important}
-html[data-skin=telemetry] :is(.btn,.chipb,.segb,.dtab){transition:transform .12s,background-color .15s}
-html[data-skin=telemetry] :is(.btn,.chipb,.segb,.dtab):active{transform:scale(.97)}
+html[data-skin^=telemetry] .btn:not(.pri):not(.primary){background:var(--pane-2)!important;border:1px solid var(--edge)!important;color:var(--text)!important;border-radius:10px!important}
+html[data-skin^=telemetry] :is(.chipb,.segb){border:1px solid var(--edge)!important;background:transparent!important;color:var(--text-2)!important;border-radius:8px!important;font-weight:600}
+html[data-skin^=telemetry] :is(.chipb.on,.segb.on){background:var(--text)!important;color:var(--bg)!important;border-color:var(--text)!important}
+html[data-skin^=telemetry] :is(.btn,.chipb,.segb,.dtab){transition:transform .12s,background-color .15s}
+html[data-skin^=telemetry] :is(.btn,.chipb,.segb,.dtab):active{transform:scale(.97)}
 
 /* Game layer as telemetry: level is a readout, XP a segmented gauge */
-html[data-skin=telemetry] .xpstrip .lvl{background:transparent!important;color:var(--tint)!important;border:1.5px solid var(--tint)!important;border-radius:6px!important;font-family:var(--mono)!important;font-weight:700;letter-spacing:.06em;padding:3px 8px!important}
-html[data-skin=telemetry] .bar{background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 6px,transparent 6px 8px)!important;border-radius:0!important;height:8px!important}
-html[data-skin=telemetry] .bar i{background:repeating-linear-gradient(90deg,var(--tint) 0 6px,transparent 6px 8px)!important;border-radius:0!important;box-shadow:none!important;filter:drop-shadow(0 0 4px rgba(255,90,31,.6))}
-html[data-skin=telemetry] .prdot{background:var(--tint)!important;box-shadow:0 0 6px var(--tint)}
-html[data-skin=telemetry] :is(.tag.t-good,.delta.up){color:var(--data)!important}
-html[data-skin=telemetry] .tag{border-radius:4px!important;font-size:10.5px!important;text-transform:uppercase;letter-spacing:.08em}
-html[data-skin=telemetry] :is(.chart,.spark) :is(path,polyline){stroke:var(--data)!important}
+html[data-skin^=telemetry] .xpstrip .lvl{background:transparent!important;color:var(--tint)!important;border:1.5px solid var(--tint)!important;border-radius:6px!important;font-family:var(--mono)!important;font-weight:700;letter-spacing:.06em;padding:3px 8px!important}
+html[data-skin^=telemetry] .bar{background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 6px,transparent 6px 8px)!important;border-radius:0!important;height:8px!important}
+html[data-skin^=telemetry] .bar i{background:repeating-linear-gradient(90deg,var(--tint) 0 6px,transparent 6px 8px)!important;border-radius:0!important;box-shadow:none!important;filter:drop-shadow(0 0 4px rgba(255,90,31,.6))}
+html[data-skin^=telemetry] .prdot{background:var(--tint)!important;box-shadow:0 0 6px var(--tint)}
+html[data-skin^=telemetry] :is(.tag.t-good,.delta.up){color:var(--data)!important}
+html[data-skin^=telemetry] .tag{border-radius:4px!important;font-size:10.5px!important;text-transform:uppercase;letter-spacing:.08em}
+html[data-skin^=telemetry] :is(.chart,.spark) :is(path,polyline){stroke:var(--data)!important}
 
 /* Tab bar: a flat instrument strip */
-html[data-skin=telemetry] nav.tabs.dock .in{background:rgba(14,15,18,.96)!important;border:1px solid var(--edge)!important;border-radius:16px!important;box-shadow:0 16px 40px rgba(0,0,0,.6)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-html[data-skin=telemetry] .dtab{color:var(--text-2)!important;background:transparent!important;border-radius:12px!important;position:relative}
-html[data-skin=telemetry] .dtab.on{color:var(--text)!important;background:rgba(255,255,255,.06)!important}
-html[data-skin=telemetry] .dtab.on::after{content:"";position:absolute;left:30%;right:30%;top:3px;height:2px;border-radius:2px;background:var(--tint);box-shadow:0 0 8px var(--tint)}
-html[data-skin=telemetry] .dtab span{font-family:var(--mono)!important;font-size:9.5px!important;text-transform:uppercase;letter-spacing:.1em}
+html[data-skin^=telemetry] nav.tabs.dock .in{background:rgba(14,15,18,.96)!important;border:1px solid var(--edge)!important;border-radius:16px!important;box-shadow:0 16px 40px rgba(0,0,0,.6)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+html[data-skin^=telemetry] .dtab{color:var(--text-2)!important;background:transparent!important;border-radius:12px!important;position:relative}
+html[data-skin^=telemetry] .dtab.on{color:var(--text)!important;background:rgba(255,255,255,.06)!important}
+html[data-skin^=telemetry] .dtab.on::after{content:"";position:absolute;left:30%;right:30%;top:3px;height:2px;border-radius:2px;background:var(--tint);box-shadow:0 0 8px var(--tint)}
+html[data-skin^=telemetry] .dtab span{font-family:var(--mono)!important;font-size:9.5px!important;text-transform:uppercase;letter-spacing:.1em}
 
 /* Inputs, sheets, toasts */
-html[data-skin=telemetry] :is(input,textarea,select){background:#0f1114!important;border:1px solid var(--edge)!important;color:var(--text)!important;border-radius:10px!important}
-html[data-skin=telemetry] :is(input,textarea):focus{outline:none;border-color:var(--tint)!important;box-shadow:0 0 0 3px rgba(255,90,31,.18)}
-html[data-skin=telemetry] .sheet .pane{background:#121417!important;border:1px solid var(--edge)!important}
-html[data-skin=telemetry] .toast{background:#16181c!important;color:var(--text)!important;border:1px solid var(--edge)}
-html[data-skin=telemetry] .sync.ok{color:var(--data)}
-html[data-skin=telemetry] .gate h1{font-size:44px}
-html[data-skin=telemetry] .gate .logo{box-shadow:0 0 0 1px var(--edge),0 18px 44px rgba(255,90,31,.18)}
+html[data-skin^=telemetry] :is(input,textarea,select){background:#0f1114!important;border:1px solid var(--edge)!important;color:var(--text)!important;border-radius:10px!important}
+html[data-skin^=telemetry] :is(input,textarea):focus{outline:none;border-color:var(--tint)!important;box-shadow:0 0 0 3px rgba(255,90,31,.18)}
+html[data-skin^=telemetry] .sheet .pane{background:#121417!important;border:1px solid var(--edge)!important}
+html[data-skin^=telemetry] .toast{background:#16181c!important;color:var(--text)!important;border:1px solid var(--edge)}
+html[data-skin^=telemetry] .sync.ok{color:var(--data)}
+html[data-skin^=telemetry] .gate h1{font-size:44px}
+html[data-skin^=telemetry] .gate .logo{box-shadow:0 0 0 1px var(--edge),0 18px 44px rgba(255,90,31,.18)}
+
+/* ---------- Telemetry Light: same system on paper-white, for daylight and the gym floor ---------- */
+html[data-skin=telemetry-light]{
+  --bg:#f2f3f5!important;
+  --pane:#ffffff;--pane-2:#f4f5f7;--control:#eef0f3;--chrome:rgba(255,255,255,.94);
+  --edge:rgba(10,12,16,.12);--sep:rgba(10,12,16,.08);--hi:rgba(255,255,255,.9);
+  --text:#0d0f12!important;--text-2:rgba(13,15,18,.60);--text-3:rgba(13,15,18,.32);
+  --tint:#f0501a;--on-tint:#fff;--fill:#f0501a;--on-fill:#fff;--thumb:#f0501a;
+  --data:#0e9a93;--good:#0e9a93!important;--warn:#c77c00!important;--bad:#d93636!important;--info:#4f6a86;
+  --font:"Inter",-apple-system,BlinkMacSystemFont,system-ui,sans-serif!important;
+  --head:"Barlow Condensed","Arial Narrow",-apple-system,system-ui,sans-serif!important;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace!important;
+  --e1:none;--e2:none;--r-lg:12px;--r-xl:16px;--scrim:rgba(10,12,16,.35);color-scheme:light;
+  background:linear-gradient(rgba(10,12,16,.035) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,rgba(10,12,16,.035) 1px,transparent 1px) 0 0/24px 24px,var(--bg)!important;background-attachment:fixed!important}
+html[data-skin=telemetry-light] :is(.card,.lcard,.tcard){box-shadow:0 1px 0 rgba(10,12,16,.04),0 8px 24px rgba(10,12,16,.05)!important}
+html[data-skin=telemetry-light] :is(.btn.pri,.btn.primary,button.primary,.btn.sel){box-shadow:0 0 0 1px rgba(240,80,26,.35),0 8px 20px rgba(240,80,26,.22)!important}
+html[data-skin=telemetry-light] .bar{background:repeating-linear-gradient(90deg,rgba(10,12,16,.10) 0 6px,transparent 6px 8px)!important}
+html[data-skin=telemetry-light] .bar i{filter:none}
+html[data-skin=telemetry-light] nav.tabs.dock .in{background:rgba(255,255,255,.95)!important;box-shadow:0 12px 32px rgba(10,12,16,.12)!important}
+html[data-skin=telemetry-light] .dtab.on{background:rgba(10,12,16,.05)!important}
+html[data-skin=telemetry-light] :is(input,textarea,select){background:#fff!important}
+html[data-skin=telemetry-light] .sheet .pane,html[data-skin=telemetry-light] .toast{background:#fff!important}
+html[data-skin=telemetry-light] header.top .sub::before,html[data-skin=telemetry-light] .prdot{box-shadow:none}
+html[data-skin=telemetry-light] .savebar{background:#fff;box-shadow:0 10px 30px rgba(10,12,16,.12)}
+html[data-skin=telemetry-light] .gform input{background:#fff!important;border:1px solid var(--edge)!important}

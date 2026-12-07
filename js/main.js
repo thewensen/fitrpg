@@ -93,7 +93,7 @@ function settings() {
     <div class="acts"><button class="btn" data-a="sync">Sync now</button></div></div>
   <div class="card"><h2><span>Import from Brain OS</span></h2><div class="note small">In Brain OS, open Settings and tap <b>Copy training data for FitRPG</b>, then paste here. Existing entries are kept; only missing ones are added.</div>
     <textarea id="imp" rows="4" placeholder="Paste here"></textarea><div class="acts"><button class="btn pri" data-a="import">Import</button></div></div>
-  <div class="card"><h2><span>Theme</span></h2><div class="chips cwrap">${[["telemetry", "Telemetry"], ["glass", "Liquid Glass"], ["glass-light", "Glass Light"]].map(([k, l]) => `<button class="chipb ${document.documentElement.dataset.skin === k ? "on" : ""}" data-theme-pick="${k}">${l}</button>`).join("")}</div></div>
+  <div class="card"><h2><span>Theme</span></h2><div class="chips cwrap">${[["telemetry", "Telemetry"], ["telemetry-light", "Telemetry Light"], ["glass", "Liquid Glass"], ["glass-light", "Glass Light"]].map(([k, l]) => `<button class="chipb ${document.documentElement.dataset.skin === k ? "on" : ""}" data-theme-pick="${k}">${l}</button>`).join("")}</div></div>
   <div class="card"><h2><span>This device</span></h2>
     <form id="tokF" class="gform"><label class="lbl">GitHub token ${store.token.get() ? "(saved)" : "(missing)"}</label><input id="tok2" type="password" placeholder="Replace token" autocomplete="off"><button class="btn">Save token</button></form>
     <div class="acts"><button class="btn" data-a="lock">Lock</button><button class="btn" data-a="forget">Forget this device</button></div></div>

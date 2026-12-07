@@ -62,3 +62,12 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .acc i{width:40px;height:40px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 .acc.on i{box-shadow:0 0 0 2px var(--pane),0 0 0 4px var(--text)}.acc.on{color:var(--text)}
 .gatelinks{display:flex;justify-content:space-between;margin-top:14px}.gatelinks .linkb{background:none;border:0;color:var(--tint);font:inherit;font-size:14px;cursor:pointer;padding:6px 0}
+
+/* Take a tour */
+.tour{position:fixed;inset:0;z-index:9999}
+.tour.dim{background:rgba(0,0,0,.6)}
+.tour-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.6);outline:2px solid var(--accent,#ff5a1f);transition:all .25s ease;pointer-events:none}
+.tour-pop{position:fixed;left:50%;transform:translateX(-50%);width:min(340px,calc(100vw - 32px));background:var(--card,#16181c);color:var(--ink,#fff);border:1px solid var(--line,rgba(255,255,255,.12));border-radius:16px;padding:16px 16px 12px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.tour-pop h3{margin:4px 0 6px;font-size:18px}.tour-pop p{margin:0 0 12px;line-height:1.45;opacity:.85}
+.tour-n{font:600 11px/1 "JetBrains Mono",monospace;opacity:.6;letter-spacing:.08em}
+.tour-acts{display:flex;gap:8px;align-items:center}

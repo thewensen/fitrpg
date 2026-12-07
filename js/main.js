@@ -74,6 +74,8 @@ async function enter(user) {
   train = await import("./train.js");
   await train.mount($("#v-train"));
   if (store.count("sessions") === 0) { view = "settings"; show(); toast("Welcome! Bring your history in from Settings."); }
+  const tour = await import("./tour.js");
+  if (!tour.seen(user.id)) setTimeout(() => { view = "train"; show(); tour.start(user.id); }, 400);
 }
 function show() {
   $("#v-train").hidden = view !== "train"; $("#v-settings").hidden = view !== "settings"; $("#v-program").hidden = view !== "program";
@@ -92,7 +94,7 @@ function settings() {
     <textarea id="imp" rows="4" placeholder="Paste here"></textarea><div class="acts"><button class="btn pri" data-a="import">Import</button></div></div>
   <div class="card"><h2><span>Theme</span></h2><div class="chips cwrap">${[["telemetry", "Telemetry"], ["telemetry-light", "Telemetry Light"], ["glass", "Liquid Glass"], ["glass-light", "Glass Light"]].map(([k, l]) => `<button class="chipb ${document.documentElement.dataset.skin === k ? "on" : ""}" data-theme-pick="${k}">${l}</button>`).join("")}</div></div>
   <div class="card"><h2><span>Accent colour</span></h2><div class="accents">${ACCENTS.map(([k, l, c]) => `<button class="acc ${(localStorage.getItem("il-accent") || "") === k ? "on" : ""}" data-accent="${k}" aria-label="${l}" title="${l}"><i style="background:${c || "conic-gradient(#ff5a1f 0 25%,#2f7bff 0 50%,#12b5a6 0 75%,#8b5cf6 0)"}"></i><span>${l}</span></button>`).join("")}</div></div>
-  <div class="card"><h2><span>Account</span></h2><div class="acts"><button class="btn" data-a="signout">Sign out</button></div></div>
+  <div class="card"><h2><span>Account</span></h2><div class="acts"><button class="btn" data-a="tour">Take the tour</button><button class="btn" data-a="signout">Sign out</button></div></div>
   <div class="note small" style="text-align:center;margin:18px 0 120px">Your training log is private to your account (Supabase, Sydney).</div>`;
 }
 document.addEventListener("click", async e => {
@@ -106,6 +108,7 @@ document.addEventListener("click", async e => {
       if (!o || o.kind !== "fitrpg-export" || !o.docs) return toast("That doesn't look like a Brain OS export");
       const added = store.importDocs(o.docs); $("#imp").value = ""; toast(`Imported ${added} entries`); settings();
     }
+    if (k === "tour") { view = "train"; show(); (await import("./tour.js")).start(me.id); }
     if (k === "signout") { await store.syncNow().catch(() => { }); store.clearLocal(); await store.auth.signOut(); location.reload(); }
     return;
   }

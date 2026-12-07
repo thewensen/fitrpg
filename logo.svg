@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#18202f"/><stop offset="1" stop-color="#05060a"/></linearGradient>
-    <linearGradient id="ac" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1d79a"/><stop offset=".55" stop-color="#d4ae62"/><stop offset="1" stop-color="#a77a32"/></linearGradient>
-    <linearGradient id="hi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1d21"/><stop offset="1" stop-color="#08090b"/></linearGradient>
+    <linearGradient id="ac" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ff4a12"/></linearGradient>
   </defs>
   <rect width="512" height="512" rx="114" fill="url(#bg)"/>
-  <rect width="512" height="512" rx="114" fill="url(#hi)"/>
-  <!-- weight plate -->
-  <circle cx="256" cy="256" r="150" fill="none" stroke="url(#ac)" stroke-width="44"/>
-  <circle cx="256" cy="256" r="98" fill="none" stroke="url(#ac)" stroke-width="10" stroke-opacity=".55"/>
-  <!-- ledger lines inside: I + L monogram -->
-  <rect x="212" y="186" width="30" height="140" rx="6" fill="#ece6d8"/>
-  <rect x="262" y="186" width="30" height="140" rx="6" fill="#ece6d8"/>
-  <rect x="262" y="296" width="60" height="30" rx="6" fill="#ece6d8"/>
-  <circle cx="352" cy="150" r="26" fill="#d8442f"/>
+  <g stroke="#fff" stroke-opacity=".05" stroke-width="2">
+    <path d="M0 128H512M0 256H512M0 384H512M128 0V512M256 0V512M384 0V512"/>
+  </g>
+  <!-- gauge arc: 270° sweep, 70% filled -->
+  <circle cx="256" cy="256" r="160" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="22" stroke-dasharray="754 1005" transform="rotate(135 256 256)" stroke-linecap="round"/>
+  <circle cx="256" cy="256" r="160" fill="none" stroke="url(#ac)" stroke-width="22" stroke-dasharray="528 1005" transform="rotate(135 256 256)" stroke-linecap="round"/>
+  <!-- IL, condensed -->
+  <rect x="196" y="176" width="34" height="160" rx="4" fill="#f2f3f5"/>
+  <rect x="254" y="176" width="34" height="160" rx="4" fill="#f2f3f5"/>
+  <rect x="254" y="302" width="72" height="34" rx="4" fill="#f2f3f5"/>
   <rect x="0" y="0" width="512" height="512" rx="114" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="3"/>
 </svg>

@@ -11,4 +11,27 @@ body:not(.hasdock) #dock{display:none}
 .sync{font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--pane-2)}
 .sync.ok{color:#30d158}.sync.busy{color:var(--tint)}.sync.warn{color:#ffd60a}.sync.bad{color:#ff6b5e}
 main{padding:calc(8px + env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto}
-.gate .logo{width:88px;height:88px;border-radius:22px;box-shadow:0 10px 30px rgba(212,174,98,.2)}
+.gate .logo{width:88px;height:88px;border-radius:22px;box-shadow:0 10px 30px rgba(255,90,31,.2)}
+/* Dock sits lower: close to the home indicator instead of floating above it */
+nav.tabs.dock{padding-bottom:max(6px, calc(env(safe-area-inset-bottom) - 14px))!important}
+main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+
+/* ---------- Desktop / laptop: side rail + two-column content ---------- */
+@media (min-width:900px){
+  nav.tabs.dock{left:0;top:0;bottom:0;right:auto;width:232px;padding:24px 16px!important;align-items:stretch;justify-content:flex-start;flex-direction:column}
+  nav.tabs.dock::before{content:"Iron Ledger";display:block;font-family:var(--head);font-weight:800;font-size:21px;white-space:nowrap;text-transform:uppercase;letter-spacing:.03em;color:var(--text);padding:4px 12px 20px;pointer-events:none;
+    background:url(../logo.svg) no-repeat 12px 0/32px 32px;padding-left:54px;line-height:32px}
+  nav.tabs.dock .in{flex-direction:column!important;align-items:stretch;gap:4px!important;width:100%!important;max-width:none!important;border-radius:16px!important;padding:8px!important;transform:none!important}
+  .dtab{flex-direction:row!important;justify-content:flex-start!important;gap:12px!important;min-height:44px!important;padding:0 14px!important}
+  .dtab span{opacity:1!important;max-height:none!important;font-size:12px!important}
+  .dtab.on::after{left:0!important;right:auto!important;top:12px!important;bottom:12px!important;width:3px!important;height:auto!important}
+  body.dockmin nav.tabs.dock .in{transform:none!important}
+  main{max-width:1180px;margin:0 0 0 232px!important;padding:32px 40px 48px!important}
+  #v-train,#v-settings{columns:2 440px;column-gap:20px}
+  #v-train > :is(header,.xpstrip,.segbar,.note,.acts,.chips),#v-settings > header,#v-train > .card:first-of-type{column-span:all}
+  #v-train .card,#v-settings .card{break-inside:avoid;display:inline-block;width:100%;box-sizing:border-box}
+  header.top h1{font-size:48px!important}
+  .gate{max-width:440px}
+  .toast{left:calc(50% + 116px)!important}
+}
+@media (min-width:1500px){ #v-train{columns:3 400px} }

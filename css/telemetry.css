@@ -1,0 +1,78 @@
+/* =====================================================================
+   "Telemetry" — Iron Ledger's own theme.
+   Who it's for: an operator who runs on data, trains like an athlete, and has taste.
+   Inspired by: Porsche Design (precise, engineered restraint), WHOOP (performance data,
+   dark-first), F1 pit-wall telemetry (live numbers, signal colours) and Arc'teryx
+   (technical, quiet, nothing extra).
+   Rules: matte carbon surfaces, hairlines not shadows, one signal colour (Lava orange)
+   for action and records, a cool data cyan for charts only, condensed uppercase display
+   type, tabular numbers everywhere a value is shown.
+   ===================================================================== */
+html[data-skin=telemetry]{
+  --bg:#0a0b0d!important;
+  --pane:#131518;--pane-2:#1b1e22;--control:#1b1e22;--chrome:rgba(16,18,21,.94);
+  --edge:rgba(255,255,255,.09);--sep:rgba(255,255,255,.07);--hi:rgba(255,255,255,.05);
+  --text:#f2f3f5!important;--text-2:rgba(242,243,245,.58);--text-3:rgba(242,243,245,.30);
+  --tint:#ff5a1f;--on-tint:#0a0b0d;--fill:#ff5a1f;--on-fill:#0a0b0d;--thumb:#ff5a1f;
+  --data:#3dd6d0;--good:#3dd6d0!important;--warn:#ffb020!important;--bad:#ff4d4d!important;--info:#8ea3b8;
+  --font:"Inter",-apple-system,BlinkMacSystemFont,system-ui,sans-serif!important;
+  --head:"Barlow Condensed","Arial Narrow",-apple-system,system-ui,sans-serif!important;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace!important;
+  --e1:none;--e2:none;--r-lg:12px;--r-xl:16px;--scrim:rgba(0,0,0,.65);color-scheme:dark}
+
+/* Carbon: flat matte with a barely-there engineering grid */
+html[data-skin=telemetry]{background:
+  linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px) 0 0/24px 24px,
+  linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px) 0 0/24px 24px,
+  var(--bg)!important;background-attachment:fixed!important}
+html[data-skin=telemetry] body{background:transparent!important;color:var(--text);font-family:var(--font);font-feature-settings:"tnum" 1,"cv11" 1}
+
+/* Type: condensed uppercase display, tabular data */
+html[data-skin=telemetry] :is(h1,h2,h3,.gate h1){font-family:var(--head)!important;text-transform:uppercase;letter-spacing:.02em;font-weight:700}
+html[data-skin=telemetry] header.top h1{font-size:40px!important;line-height:1!important;font-weight:800!important}
+html[data-skin=telemetry] header.top .sub{font-family:var(--mono)!important;font-size:11px!important;text-transform:uppercase;letter-spacing:.14em;color:var(--text-2)!important}
+html[data-skin=telemetry] header.top .sub::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--tint);margin-right:8px;vertical-align:1px;box-shadow:0 0 8px var(--tint)}
+html[data-skin=telemetry] .card h2{font-size:18px!important;letter-spacing:.06em}
+html[data-skin=telemetry] :is(.cnt,.r,.hrow span:last-child,.lr b,.delta,.stepper input,.repsin,.tt,.xpb,.sync,.tag){font-family:var(--mono)!important;font-variant-numeric:tabular-nums}
+html[data-skin=telemetry] :is(.lbl,.kicker){font-family:var(--mono)!important;text-transform:uppercase;letter-spacing:.14em;font-size:10.5px!important;color:var(--text-2)!important}
+
+/* Panels: matte, hairline, corner ticks like an instrument cluster */
+html[data-skin=telemetry] :is(.card,.lcard,.tcard){position:relative;background:var(--pane)!important;border:1px solid var(--edge)!important;border-radius:var(--r-lg)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-skin=telemetry] :is(.card,.lcard,.tcard)::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(var(--tint),var(--tint)) 0 0/14px 2px no-repeat,linear-gradient(var(--tint),var(--tint)) 0 0/2px 14px no-repeat;opacity:.85}
+html[data-skin=telemetry] :is(.card,.lcard,.tcard) :is(.stat,.mini){background:var(--pane-2)!important;border:1px solid var(--sep);border-radius:8px!important}
+html[data-skin=telemetry] .hrow,html[data-skin=telemetry] .row{border-color:var(--sep)!important}
+
+/* Controls: one signal colour */
+html[data-skin=telemetry] :is(.btn.pri,.btn.primary,button.primary,.btn.sel){background:var(--fill)!important;color:var(--on-fill)!important;border:0!important;border-radius:10px!important;box-shadow:0 0 0 1px rgba(255,90,31,.4),0 8px 22px rgba(255,90,31,.22)!important;
+  font-family:var(--head)!important;text-transform:uppercase;letter-spacing:.08em;font-weight:700!important;font-size:17px!important}
+html[data-skin=telemetry] .btn:not(.pri):not(.primary){background:var(--pane-2)!important;border:1px solid var(--edge)!important;color:var(--text)!important;border-radius:10px!important}
+html[data-skin=telemetry] :is(.chipb,.segb){border:1px solid var(--edge)!important;background:transparent!important;color:var(--text-2)!important;border-radius:8px!important;font-weight:600}
+html[data-skin=telemetry] :is(.chipb.on,.segb.on){background:var(--text)!important;color:var(--bg)!important;border-color:var(--text)!important}
+html[data-skin=telemetry] :is(.btn,.chipb,.segb,.dtab){transition:transform .12s,background-color .15s}
+html[data-skin=telemetry] :is(.btn,.chipb,.segb,.dtab):active{transform:scale(.97)}
+
+/* Game layer as telemetry: level is a readout, XP a segmented gauge */
+html[data-skin=telemetry] .xpstrip .lvl{background:transparent!important;color:var(--tint)!important;border:1.5px solid var(--tint)!important;border-radius:6px!important;font-family:var(--mono)!important;font-weight:700;letter-spacing:.06em;padding:3px 8px!important}
+html[data-skin=telemetry] .bar{background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 6px,transparent 6px 8px)!important;border-radius:0!important;height:8px!important}
+html[data-skin=telemetry] .bar i{background:repeating-linear-gradient(90deg,var(--tint) 0 6px,transparent 6px 8px)!important;border-radius:0!important;box-shadow:none!important;filter:drop-shadow(0 0 4px rgba(255,90,31,.6))}
+html[data-skin=telemetry] .prdot{background:var(--tint)!important;box-shadow:0 0 6px var(--tint)}
+html[data-skin=telemetry] :is(.tag.t-good,.delta.up){color:var(--data)!important}
+html[data-skin=telemetry] .tag{border-radius:4px!important;font-size:10.5px!important;text-transform:uppercase;letter-spacing:.08em}
+html[data-skin=telemetry] :is(.chart,.spark) :is(path,polyline){stroke:var(--data)!important}
+
+/* Tab bar: a flat instrument strip */
+html[data-skin=telemetry] nav.tabs.dock .in{background:rgba(14,15,18,.96)!important;border:1px solid var(--edge)!important;border-radius:16px!important;box-shadow:0 16px 40px rgba(0,0,0,.6)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+html[data-skin=telemetry] .dtab{color:var(--text-2)!important;background:transparent!important;border-radius:12px!important;position:relative}
+html[data-skin=telemetry] .dtab.on{color:var(--text)!important;background:rgba(255,255,255,.06)!important}
+html[data-skin=telemetry] .dtab.on::after{content:"";position:absolute;left:30%;right:30%;top:3px;height:2px;border-radius:2px;background:var(--tint);box-shadow:0 0 8px var(--tint)}
+html[data-skin=telemetry] .dtab span{font-family:var(--mono)!important;font-size:9.5px!important;text-transform:uppercase;letter-spacing:.1em}
+
+/* Inputs, sheets, toasts */
+html[data-skin=telemetry] :is(input,textarea,select){background:#0f1114!important;border:1px solid var(--edge)!important;color:var(--text)!important;border-radius:10px!important}
+html[data-skin=telemetry] :is(input,textarea):focus{outline:none;border-color:var(--tint)!important;box-shadow:0 0 0 3px rgba(255,90,31,.18)}
+html[data-skin=telemetry] .sheet .pane{background:#121417!important;border:1px solid var(--edge)!important}
+html[data-skin=telemetry] .toast{background:#16181c!important;color:var(--text)!important;border:1px solid var(--edge)}
+html[data-skin=telemetry] .sync.ok{color:var(--data)}
+html[data-skin=telemetry] .gate h1{font-size:44px}
+html[data-skin=telemetry] .gate .logo{box-shadow:0 0 0 1px var(--edge),0 18px 44px rgba(255,90,31,.18)}

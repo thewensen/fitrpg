@@ -625,7 +625,11 @@ function logView() {
         ${r.detail ? `<div class="hrow"><span>Plan</span><span>${esc(r.detail)}</span></div>` : ""}<div class="hrow"><span>Result</span><span>${esc(bits.join(" · ")) || "Done"}</span></div>
         ${r.run_min ? `<div class="hrow"><span>Running</span><span>${r.run_min} min${r.run_kmh ? " at " + r.run_kmh + " km/h" : ""}</span></div>` : ""}${r.surface ? `<div class="hrow"><span>Where</span><span>${esc(r.surface === "treadmill" ? "Treadmill" : r.surface === "outdoor" ? "Outdoors" : r.surface)}${r.source === "watch" ? " · Apple Watch" : ""}</span></div>` : ""}</div>`; }
     const s = it.s, by = {}; for (const x of s.sets || []) (by[x.exercise] = by[x.exercise] || []).push(x);
-    return `<div class="card"><h2><span>${esc(s.session)}</span><span class="cnt">${fmt(s.date)} · W${s.week}</span></h2>${Object.entries(by).map(([ex, xs]) => `<div class="hrow"><span>${esc(ex)}</span><span>${xs[0].skipped ? "Skipped" : xs.map(x => (x.bodyweight ? "BW" : x.load_kg) + "×" + x.reps).join(", ")}</span></div>`).join("")}</div>`; }).join("");
+    return `<div class="card"><h2><span>${esc(s.session)}</span><span class="cnt">${fmt(s.date)} · W${s.week}</span></h2>${(() => { const vol = (s.sets || []).filter(x => !x.skipped).reduce((t, x) => t + (x.load_kg || 0) * x.reps, 0), n = (s.sets || []).filter(x => !x.skipped).length; return `<div class="lgsum">${n} sets · ${(vol / 1000).toFixed(1)} t lifted</div>`; })()}
+      ${Object.entries(by).map(([ex, xs]) => { if (xs[0].skipped) return `<div class="lgrow"><b>${esc(ex)}</b><span class="lgs skip">Skipped</span></div>`;
+        // group consecutive sets at the same weight: "100 kg · 8 8 6"
+        const g = []; for (const x of xs) { const w = x.bodyweight ? "BW" : x.load_kg + " kg"; if (g.length && g[g.length - 1].w === w) g[g.length - 1].r.push(x.reps); else g.push({ w, r: [x.reps] }); }
+        return `<div class="lgrow"><b>${esc(ex)}</b><span class="lgs">${g.map(z => `<em>${esc(z.w)}</em>${z.r.map(r => `<i>${r}</i>`).join("")}`).join('<u></u>')}</span></div>`; }).join("")}</div>`; }).join("");
 }
 function vProgress() {
   const sub = `<div class="segbar">${[["lifts", "Lifts"], ["body", "Body"], ["cal", "Calendar"], ["log", "Log"]].map(([k, l]) => `<button class="segb ${P2.ptab === k ? "on" : ""}" data-tr="ptab" data-k="${k}">${l}</button>`).join("")}</div>`;

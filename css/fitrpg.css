@@ -28,7 +28,7 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
   body.dockmin nav.tabs.dock .in{transform:none!important}
   main{max-width:1180px;margin:0 0 0 232px!important;padding:32px 40px 48px!important}
   #v-train,#v-settings{columns:2 440px;column-gap:20px}
-  #v-train > :is(header,.xpstrip,.segbar,.note,.acts,.chips),#v-settings > header,#v-train > .card:first-of-type{column-span:all}
+  #v-train > :is(header,.xpstrip,.segbar,.note,.acts,.chips),#v-settings > header,#v-train > .segbar.appnav + div.card,#v-train > .segbar.appnav + div.card + div.card{column-span:all}
   #v-train .card,#v-settings .card{break-inside:avoid;display:inline-block;width:100%;box-sizing:border-box}
   header.top h1{font-size:48px!important}
   .gate{max-width:440px}
@@ -156,3 +156,31 @@ html .tcol input[type=color]{position:absolute;inset:0 0 auto 0;height:40px;opac
 
 /* Level badge: text optically centred in its box */
 html[data-skin] .xpstrip .lvl{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;height:30px!important;line-height:1!important;padding:1px 10px 0 calc(10px + .08em)!important;white-space:nowrap}
+
+/* Desktop review fixes */
+@media (min-width:900px){
+  html[data-skin] body nav.tabs.dock .in,html[data-skin] body nav.tabs.dock.dock .in{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .dtab{min-height:46px!important;border-radius:12px!important}
+  html[data-skin] #dockIn .dtab{font-size:14.5px!important;font-weight:500!important}
+  .dtab svg{width:21px!important;height:21px!important}
+  nav.tabs.dock{border-right:1px solid var(--sep)!important;background:var(--chrome)!important}
+  /* Today: workout + warm-up full width, exercises in an even 2-column grid */
+  #v-train > .segbar.appnav + div.card,#v-train > .segbar.appnav + div.card + div.card{display:block!important}
+  /* Body: map beside the muscle list */
+  #v-train > .chips + .card{column-span:all;display:grid!important;grid-template-columns:minmax(0,560px) 1fr;grid-template-rows:auto 1fr;column-gap:40px;align-items:start}
+  #v-train > .chips + .card .bodymap{grid-row:1 / span 2;max-width:480px;width:100%;justify-self:center}
+  #v-train > .chips + .card .mlist{grid-column:2;align-self:start}
+  #v-train > .chips + .card .hlegend{grid-column:2;margin:8px 0 18px}
+  /* Calendar: month beside the day detail */
+  #v-train > .segbar.appnav + .segbar + .card{column-span:none}
+  #v-train:not([hidden]):has(> .segbar.appnav + .segbar + .card + .card){columns:auto!important;display:grid!important;grid-template-columns:1fr 1fr;column-gap:20px;align-items:start}
+  #v-train:has(> .segbar.appnav + .segbar + .card + .card) > :not(.card){grid-column:1 / -1}
+  /* Settings: theme gets the full width */
+  #v-settings:not([hidden]){columns:auto!important;display:grid!important;grid-template-columns:1fr 1fr;gap:16px 20px;align-items:stretch}
+  #v-settings > *{grid-column:1 / -1;margin:0!important}
+  #v-settings > .card{grid-column:auto}
+  #v-settings > .card:has(#tpick){grid-column:1 / -1;order:5}
+  #v-settings > :not(header):not(.card){order:6}
+  #v-settings .tprof{grid-template-columns:repeat(5,1fr)}
+  #v-settings .tcols{max-width:520px}
+}

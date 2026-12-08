@@ -64,7 +64,7 @@ async function enter(user) {
   await store.start(user.id);
   try { const t = await store.db.doc("settings/theme").get(); if (t.exists && t.data().p) theme.apply(t.data()); } catch { }
   window.__ilUid = me.id; try { await (await import("./exinfo.js")).loadCustom(); } catch { }
-  train = await import("./train.js?v=28");
+  train = await import("./train.js?v=29");
   await train.mount($("#v-train"));
   if (store.count("program") === 0) return onboarding();
   afterSetup();
@@ -121,7 +121,7 @@ document.addEventListener("click", async e => {
   if (view === "program") { program.onClick(e); return; }
   if (train && view === "train") train.onClick(e);
 });
-document.addEventListener("change", e => { if (view === "program") program.onChange(e); });
+document.addEventListener("change", e => { if (view === "program") program.onChange(e); else if (train && view === "train" && e.target.matches?.(".nwheel") && train.onInput) train.onInput(e); });
 let themeT;
 function saveTheme() { clearTimeout(themeT); themeT = setTimeout(() => store.db.doc("settings/theme").set({ ...theme.current(), updated: new Date().toISOString() }).catch(() => { }), 800); }
 document.addEventListener("input", e => { if (theme.onInput(e)) { saveTheme(); return; } if (train && view === "train" && train.onInput) train.onInput(e); });

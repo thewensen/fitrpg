@@ -157,13 +157,22 @@ function weekStats(m) {
       if (la > lb || (la === lb && ra > rb)) beats++;
     }
   }
-  return { lifts, runs, prs: wp, comp, hard, all, easy, beats, mainPR };
+  let heavy = 0, cmin = 0, fin = 0, holds = 0; for (const s of ss) for (const x of s.sets || []) if (!x.skipped) { if (CARDIO(x.exercise)) cmin += x.minutes || x.reps || 0; else if (/Intervals|Swing/.test(x.exercise)) fin++; else if (COMPOUND(x.exercise) && x.load_kg > 0 && x.reps > 0 && x.reps <= 5) heavy++; }
+  const cardioS = ss.filter(s => (s.sets || []).some(x => !x.skipped && CARDIO(x.exercise))).length + runs;
+  return { lifts, runs, prs: wp, comp, hard, all, easy, beats, mainPR, heavy, cmin, fin, cardioS };
 }
-const questsGen = w => { const main = LIFTS.slice(0, 4).join(", ") || "your main lifts", q = [["Beat the logbook on " + Math.min(6, Math.max(3, ROT.length * 2)) + " exercises", "More weight, or more total reps at the same weight, than last time", w.beats, Math.min(6, Math.max(3, ROT.length * 2))],
-  ["Set a PR on a main lift", main, w.mainPR ? 1 : 0, 1],
-  [PROF.goal === "preg" ? "Keep every set comfortable" : "Push every compound set hard", PROF.goal === "preg" ? "Finish with 2–3 reps in reserve" : "Finish at 0–2 reps in reserve", PROF.goal === "preg" ? w.easy : w.hard, Math.max(PROF.goal === "preg" ? w.all : w.comp, PROF.goal === "preg" ? 1 : 6)],
-  [`Complete all ${ROT.length} sessions`, ROT.join(", "), w.lifts, ROT.length]];
-  if (RUNNER() && PROF.goal === "hybrid") q.push(["Complete this week's 2 runs", "Run/walk plan · " + runDays().map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(" + "), w.runs, 2]);
+const questsGen = w => { const g = PROF.goal, main = LIFTS.slice(0, 4).join(", ") || "your main lifts", nb = Math.min(6, Math.max(3, ROT.length * 2));
+  const cardN0 = ROT.filter(n => /Run|Cardio|Interval/.test(n)).length, liftN = ROT.length - cardN0, cardN = cardN0 || (PROF.goal === "hybrid" ? 2 : 0);
+  const all = [`Complete all ${ROT.length} sessions`, ROT.join(", "), w.lifts, ROT.length];
+  const beat = ["Beat the logbook on " + nb + " exercises", "More weight, or more total reps at the same weight, than last time", w.beats, nb];
+  const hard = ["Push every compound set hard", "Finish at 0–2 reps in reserve", w.hard, Math.max(w.comp, 6)];
+  const pr = ["Set a PR on a main lift", main, w.mainPR ? 1 : 0, 1];
+  const q = { muscle: [beat, hard, ["Hit your weekly volume", "Log " + Math.max(30, liftN * 12) + " working sets", w.all, Math.max(30, liftN * 12)], all],
+    strength: [pr, ["Lift heavy", "Log 10 sets of 5 reps or fewer on the big lifts", w.heavy, 10], beat, all],
+    fat: [all, ["Finish your conditioning", "Do the finisher in " + Math.min(3, liftN) + " sessions", w.fin, Math.min(3, liftN) * 5], ["Hold or beat your weights", "Keep strength while you lose fat: beat the logbook on 3 exercises", w.beats, 3]],
+    fit: [all, beat, ...(cardN ? [["Get your cardio in", `${cardN} cardio session${cardN > 1 ? "s" : ""} this week`, w.cardioS, cardN]] : [["Move for 150 minutes", "Lifting counts at about 3 minutes a set", Math.round(w.all * 3 + w.cmin), 150]])],
+    hybrid: [all, ["Run this week", cardN0 ? `${cardN} run${cardN > 1 ? "s" : ""}: easy and intervals` : "2 runs of any length", w.cardioS, cardN], ["Beat the logbook on 3 exercises", "Lifting keeps progressing alongside running", w.beats, 3]],
+    preg: [all, ["Keep every set comfortable", "Finish with 2–3 reps in reserve", w.easy, Math.max(w.all, 1)], ["Move on " + Math.min(3, ROT.length) + " days", "Any session counts, however short", w.lifts, Math.min(3, ROT.length)]] }[g] || [beat, pr, hard, all];
   return q; };
 const quests = w => GEN() ? questsGen(w) : [["Beat the logbook on 6 exercises", "More weight, or more total reps at the same weight, than last time", w.beats, 6],
   ["Set a PR on a main lift", "Squat, bench, OHP, RDL or pull-ups", w.mainPR ? 1 : 0, 1],
@@ -200,6 +209,27 @@ function xp() {
   let lv = 0; while (total >= 75 * (lv + 1) * (lv + 2)) lv++;
   return { total, lv: lv + 1, lo: 75 * lv * (lv + 1), hi: 75 * (lv + 1) * (lv + 2), prs: prs.size };
 }
+// New users: trophies follow their goal and their own main lifts (scaled to bodyweight)
+function genTrophies({sessions,sets,prs,best,rirSets,exs,bosses,lv}){
+  const g=PROF.goal,bw=+PROF.weight_kg||75,f=PROF.sex==="f"?.65:1,r=x=>Math.round(x/2.5)*2.5;
+  const ws={};for(const s of sessions)(ws[mondayOf(s.date)]=ws[mondayOf(s.date)]||new Set()).add(s.session);
+  const fullW=Object.values(ws).filter(w=>ROT.every(n=>w.has(n))).length;
+  const cmin=sets.filter(x=>CARDIO(x.exercise)).reduce((t,x)=>t+(x.minutes||x.reps||0),0),cs=new Set(D.sessions.filter(s=>(s.sets||[]).some(x=>CARDIO(x.exercise)&&!x.skipped)).map(s=>s.date)).size+D.runs.length;
+  const fin=new Set(D.sessions.filter(s=>(s.sets||[]).some(x=>/Intervals|Swing/.test(x.exercise)&&!x.skipped)).map(s=>s.date)).size;
+  const heavy=sets.filter(x=>COMPOUND(x.exercise)&&x.load_kg>0&&x.reps>0&&x.reps<=5).length;
+  const lifts=LIFTS.filter(e=>!BW(e)&&!CARDIO(e)&&COMPOUND(e)&&!/dumbbell|kettlebell|machine|smith/i.test(e)).slice(0,3);
+  // e1RM tiers as a multiple of bodyweight: lower body ~1 / 1.5 / 2×, upper ~0.6 / 0.9 / 1.2× (women ×0.65)
+  const liftT=lifts.map((e,i)=>{const lower=/squat|deadlift|thrust|leg press|hack|lunge/i.test(e),m=(lower?[1,1.5,2]:[.6,.9,1.2]).map(x=>r(x*bw*f));return ["lift"+i,e.replace(/^(Barbell|Dumbbell) /,"")+" e1RM",`Estimated 1RM on ${e}`,Math.round(best[e]||0),m,"kg"]});
+  const common=[["first","First Rep","Log your first session",sessions.length,[1,1,1],"sessions",1],["week","Full Week",`Complete all ${ROT.length} sessions in a week`,fullW,[1,4,12],"full weeks"],["sess","Regular","Sessions logged",sessions.length,[10,25,50],"sessions"]];
+  const G={muscle:[["sets","Volume Dealer","Total sets",sets.length,[100,500,1000],"sets"],["pr","PR Hunter","Personal records",prs.size,[5,20,50],"PRs"],["rir","Honest Lifter","Sets with RIR logged",rirSets,[10,50,150],"sets"],["var","Well Rounded","Different exercises trained",exs,[10,15,20],"exercises"],...liftT],
+    strength:[["pr","PR Hunter","Personal records",prs.size,[5,20,50],"PRs"],["heavy","Heavy Hitter","Sets of 5 reps or fewer on big lifts",heavy,[25,100,250],"sets"],["rir","Honest Lifter","Sets with RIR logged",rirSets,[10,50,150],"sets"],...liftT],
+    fat:[["fin","Engine Room","Sessions with the conditioning finisher",fin,[5,20,50],"sessions"],["sets","Volume Dealer","Total sets",sets.length,[100,500,1000],"sets"],["pr","Strength Keeper","Personal records while cutting",prs.size,[3,10,25],"PRs"],["rir","Honest Lifter","Sets with RIR logged",rirSets,[10,50,150],"sets"]],
+    fit:[["cmin","Cardio Base","Cardio minutes",Math.round(cmin),[60,300,1000],"min"],["sets","Volume Dealer","Total sets",sets.length,[100,500,1000],"sets"],["var","Well Rounded","Different exercises trained",exs,[10,15,20],"exercises"],["pr","PR Hunter","Personal records",prs.size,[5,20,50],"PRs"]],
+    hybrid:[["run","Off the Couch","Cardio sessions",cs,[1,10,25],"sessions"],["cmin","Road Warrior","Cardio minutes",Math.round(cmin),[100,500,1500],"min"],["pr","PR Hunter","Personal records",prs.size,[5,20,50],"PRs"],...liftT.slice(0,2)],
+    preg:[["sets","Steady Mover","Total sets",sets.length,[50,200,500],"sets"],["rir","Listening In","Sets with RIR logged",rirSets,[10,50,150],"sets"],["cmin","Daily Mover","Cardio minutes",Math.round(cmin),[60,300,1000],"min"]]}[g]||[];
+  const tail=g==="preg"?[["lvl","Ascendant","Level reached",lv,[5,10,15],"level"]]:[["boss","Boss Slayer","Bosses defeated",bosses,[1,2,3],"bosses"],["lvl","Ascendant","Level reached",lv,[5,10,15],"level"]];
+  return [...common,...G,...tail];
+}
 function trophies(baseXP){
   const sets=allSets(),{prs,best}=prsFor(),runs=D.runs;
   const sessions=D.sessions.filter(s=>(s.sets||[]).some(x=>!x.skipped));
@@ -211,9 +241,9 @@ function trophies(baseXP){
   const rirSets=sets.filter(x=>x.rir!=null).length;
   const calf=sets.filter(x=>/calf/i.test(x.exercise)).length;
   const exs=new Set(sets.map(x=>x.exercise)).size;
-  const bosses=(GEN()?genBosses(sets).map(([,e,f])=>[e,f]):[["Overhead press",x=>x.load_kg>=30&&x.reps>=10],["Barbell bench press",x=>x.load_kg>=60&&x.reps>=8],["Pull-ups",x=>x.reps>=10]]).filter(([e,f])=>sets.some(x=>x.exercise===e&&f(x))).length;
+  const bosses=(GEN()?genBosses(sets).map(([,e,f])=>[e,f]):mesoBosses(sets).map(([,e,f])=>[e,x=>(x.date||"")>=iso(MESO2_START)&&f(x)])).filter(([e,f])=>sets.some(x=>x.exercise===e&&f(x))).length;
   let lv=0;const xpv=baseXP??0;while(xpv>=75*(lv+1)*(lv+2))lv++;lv++;
-  const T=[
+  const T=GEN()?genTrophies({sessions,sets,prs,best,fullWeeks,rirSets,exs,bosses,lv,km}):[
    ["first","First Rep","Log your first session",sessions.length,[1,1,1],"sessions",1],
    ["week","Iron Week","Complete all 4 lifts in a week",fullWeeks,[1,4,12],"full weeks"],
    ["sess","Regular","Sessions logged",sessions.length,[10,25,50],"sessions"],
@@ -251,6 +281,7 @@ const GLY={first:'<text x="10" y="16" text-anchor="middle" font-size="17" font-w
  var:'<rect x="2" y="2" width="7" height="7" rx="1"/><rect x="11" y="2" width="7" height="7" rx="1"/><rect x="2" y="11" width="7" height="7" rx="1"/><circle cx="14.5" cy="14.5" r="3.5"/>',
  boss:'<path d="M3 9a7 7 0 0 1 14 0v4h-2v3H5v-3H3z"/><circle cx="7.5" cy="10" r="1.6"/><circle cx="12.5" cy="10" r="1.6"/><path d="M9 16v-2M11 16v-2"/>',
  lvl:'<path d="M4 11l6-5 6 5M4 16l6-5 6 5M10 2l1 1.5-1 1.5-1-1.5z"/>'};
+Object.assign(GLY,{lift0:GLY.squat,lift1:GLY.bench,lift2:GLY.rdl,heavy:GLY.plates,fin:GLY.sess,cmin:GLY.km});
 
 function medalSVG(tier,id){const c=TCOL[tier],lk=tier===0;
   return `<svg viewBox="0 0 64 72" class="medal${lk?" lk":""}"><path d="M20 2h10l6 22h-10z" fill="${lk?"#3a3a3a":"#c8281e"}"/><path d="M44 2H34l-6 22h10z" fill="${lk?"#4a4a4a":"#2457c5"}"/>
@@ -307,7 +338,11 @@ function run5k(){ // only continuous efforts count: free runs ≥3 km with a pac
   const c=D.runs.filter(r=>r.pace&&r.dist_km>=3&&(!r.plan_week||r.plan_week>=8));if(!c.length)return null;
   const best=Math.min(...c.map(r=>{const [m,s]=String(r.pace).split(":").map(Number);return m+(s||0)/60}));return best*5}
 
-function benchmarks(){const {best}=prsFor();return STD.map(b=>{let val=b.ex?(best[b.ex]||0):run5k();if(val==null||!val)return {...b,val:null,tier:-1,pct:0};
+// New users: match their exercise names and scale the 78 kg male standards to their bodyweight and sex
+const BALIAS={squat:/^(barbell squat|back squat)$/i,rdl:/^(romanian deadlift|barbell romanian deadlift|deadlift)$/i,bench:/^(bench press|barbell bench press)$/i,ohp:/^(overhead press|barbell overhead press)$/i,pu:/^(pull-?ups?)$/i};
+function benchmarks(){const {best}=prsFor(),G=GEN(),sc=G?Math.pow((+PROF.weight_kg||78)/78,.67)*(PROF.sex==="f"?.62:1):1;
+  const runOn=!G||["hybrid","fit"].includes(PROF.goal)||D.runs.length;
+  return STD.filter(b=>b.ex||runOn).map(b0=>{const b=G&&b0.u==="kg"?{...b0,v:b0.v.map(x=>x*sc)}:b0;const ex=G&&b.ex?Object.keys(best).find(k=>BALIAS[b.k].test(k)):b.ex;let val=b.ex?(best[ex]||0):run5k();if(val==null||!val)return {...b,val:null,tier:-1,pct:0};
   const v=b.v,ge=(x,y)=>b.lower?x<=y:x>=y;let tier=0;for(let i=0;i<5;i++)if(ge(val,v[i]))tier=i+1;
   let pct;if(tier===0)pct=Math.max(0,5*(b.lower?v[0]/val:val/v[0]));else if(tier===5)pct=95;else{const lo=v[tier-1],hi=v[tier],f=b.lower?(lo-val)/(lo-hi):(val-lo)/(hi-lo);pct=PCT[tier-1]+f*(PCT[tier]-PCT[tier-1])}
   return {...b,val,tier,pct:Math.round(pct),next:tier<5?v[tier]:null}})}
@@ -318,7 +353,7 @@ const GRPG={legs:"STR",press:"STR",pull:"AGI",run:"END"};
 function benchClass(){const B=benchmarks().filter(b=>b.val!=null);if(!B.length)return null;
   const g={};for(const b of B)g[b.grp]=Math.max(g[b.grp]??0,b.pct);const e=Object.entries(g).sort((a,b)=>b[1]-a[1]);
   const [t1,t2]=e;let nm,ds;const hk=t2?[t1[0],t2[0]].sort().join("+"):"";if(t2&&t1[1]-t2[1]<=5&&GRPH[hk])[nm,ds]=GRPH[hk];else[nm,ds]=GRPC[t1[0]];
-  const lifts=B.filter(b=>b.grp!=="run"),weakest=lifts.reduce((a,b)=>b.tier<a.tier||(b.tier===a.tier&&b.pct<a.pct)?b:a,lifts[0]);
+  const lifts=B.filter(b=>b.grp!=="run");if(!lifts.length)return null;const weakest=lifts.reduce((a,b)=>b.tier<a.tier||(b.tier===a.tier&&b.pct<a.pct)?b:a,lifts[0]);
   return {name:nm,desc:ds,grp:t1[0],tier:weakest.tier,weakest,B}}
 const EMB={
  legs:'<path d="M24 10v30"/><path d="M24 13c-6-3-11-1-13 4 2 6 7 8 13 6"/><path d="M24 13c6-3 11-1 13 4-2 6-7 8-13 6"/><path d="M21 40h6"/>',
@@ -332,6 +367,7 @@ function rankMeter(tier){return `<div class="crank"><div class="crseg">${[1,2,3,
 
 
 function classCard() {
+  if (GEN() && PROF.goal === "preg") return `<div class="card classcard"><div class="cinfo"><div class="lbl">Your class</div><h2 class="cname">Guardian</h2></div><div class="cdesc">Strong and steady for two. No ranks while you're pregnant: every session you show up for is the win.</div></div>`;
   const st = charStats(), c = charClass(st), bc = benchClass();
   const name = bc ? bc.name : c.name, desc = bc ? bc.desc : c.desc, tier = bc ? bc.tier : 0, B = bc ? benchmarks() : [];
   const rows = B.map(b => `<div class="bm"><span class="bn">${b.n}</span><span class="bv">${b.val == null ? "—" : b.u === "min" ? fmt(b.val * 60) : Math.round(b.val) + (b.u === "kg" ? " kg" : "")}</span><span class="bt" style="color:${b.tier > 0 ? "var(--tint)" : "var(--text-2)"}">${b.tier >= 0 ? LVLN[b.tier] : "Unranked"}</span><div class="bar"><i style="width:${b.pct}%"></i></div><span class="bp">${b.val == null ? (b.k === "run" ? "Needs a continuous 5 km run" : "") : b.next ? `Next ${LVLN[b.tier + 1]}: ${b.u === "min" ? fmt(b.next * 60) : b.next + (b.u === "kg" ? " kg" : " reps")} · ${b.pct}th percentile` : `Top tier · ${b.pct}th percentile`}</span></div>`).join("");
@@ -339,7 +375,7 @@ function classCard() {
     <div class="cinfo"><div class="lbl">Your class</div><h2 class="cname">${esc(name)}</h2></div></div>
     <div class="cdesc">${esc(desc)}</div>${rankMeter(tier)}
     ${bc ? `<div class="note">Rank is set by your weakest lift: <b>${bc.weakest.n}</b> (${LVLN[bc.weakest.tier]}). Reach ${bc.weakest.next ? bc.weakest.next + (bc.weakest.u === "kg" ? " kg" : " reps") : "the next tier"} to rank up.</div>` : ""}
-    <details class="ctxd"><summary>Benchmarks vs standard</summary><div class="bms">${rows}</div><div class="note">Strength: Strength Level standards for a 78 kg man (estimated 1RM). Run: 5 km times for men 18–39.</div></details>
+    <details class="ctxd"><summary>Benchmarks vs standard</summary><div class="bms">${rows}</div><div class="note">${GEN() ? `Strength: Strength Level standards scaled to ${esc(String(PROF.weight_kg || 78))} kg${PROF.sex === "f" ? " (women)" : ""} (estimated 1RM)${["hybrid", "fit"].includes(PROF.goal) ? ". Run: 5 km times" : ""}.` : "Strength: Strength Level standards for a 78 kg man (estimated 1RM). Run: 5 km times for men 18–39."}</div></details>
     <details class="ctxd"><summary>Training stats</summary><div class="classgrid">${radar(st)}<div class="cstats">${c.order.map(([k, v]) => `<div class="cs"><span>${STATN[k][0]}</span><b>${v}</b><div class="bar"><i style="width:${v}%"></i></div></div>`).join("")}</div></div></details></div>`;
 }
 function trophyGrid() {
@@ -351,6 +387,16 @@ function trophyGrid() {
 }
 function trophyToast(id) { const t = trophies(xp().total).find(x => x.id === id); if (t) toast(`${t.name}: ${t.desc}. ${t.single ? (t.tier ? "Earned." : "Not yet.") : `${t.val} ${t.unit}. ${t.next ? `${TIERS[t.tier + 1]} at ${t.next}` : "Maxed out"}`}`); }
 function genBosses(sets) { return LIFTS.map(ex => { const xs = sets.filter(s => s.exercise === ex && !s.skipped && !BW(ex) && s.load_kg > 0); if (!xs.length) return null; const first = xs.sort((a, b) => (a.date || "") < (b.date || "") ? -1 : 1).slice(0, 3); const base = Math.max(...first.map(x => x.load_kg)); const tgt = Math.round(base * 1.1 / 2.5) * 2.5 || base + 2.5; return [`${ex} ${tgt} kg × 5`, ex, x => x.load_kg >= tgt && x.reps >= 5]; }).filter(Boolean).slice(0, 3); }
+// Owner's bosses follow the mesocycle: best set before it started, +5% load (or +2 reps on pull-ups), beaten only within it
+function mesoBosses(sets) { const since = iso(MESO2_START), out = [];
+  const names = [...new Set(sets.map(s => s.exercise))];
+  for (const k of ["bench", "ohp", "squat", "rdl", "pu"]) { if (out.length >= 3) break; const ex = names.find(n => BALIAS[k].test(n)); if (!ex) continue;
+    const xs = sets.filter(s => s.exercise === ex && !s.skipped && (s.date || "") < since && s.reps > 0); if (!xs.length) continue;
+    if (BW(ex)) { const r = Math.max(...xs.map(x => x.reps)) + 2; out.push([`${r} strict pull-ups`, ex, x => x.reps >= r]); continue; }
+    const best = xs.filter(x => x.load_kg > 0).sort((a, b) => b.load_kg - a.load_kg || b.reps - a.reps)[0]; if (!best) continue;
+    const tgt = Math.max(best.load_kg + 2.5, Math.round(best.load_kg * 1.05 / 2.5) * 2.5), reps = Math.min(best.reps, 10);
+    out.push([`${{ bench: "Bench", ohp: "OHP", squat: "Squat", rdl: /^dead/i.test(ex) ? "Deadlift" : "RDL" }[k]} ${tgt} kg × ${reps}`, ex, x => x.load_kg >= tgt && x.reps >= reps]); }
+  return out; }
 function bossCard() {
   const sets = allSets();
   if (GEN()) { // bosses: beat your current best on your top 3 main lifts by about 10%
@@ -358,8 +404,8 @@ function bossCard() {
     if (!bests.length) return `<div class="card"><h2><span>Bosses</span></h2><div class="note">Log your main lifts and your first bosses appear: beat your starting weight by 10% for 5 reps.</div></div>`;
     return `<div class="card"><h2><span>Bosses</span></h2>${bests.map(([n, ex, f]) => { const beat = sets.some(s => s.exercise === ex && f(s)); return `<div class="row"><div class="l"><b>${esc(n)}</b></div><div class="r ${beat ? "ok" : ""}">${beat ? "Defeated" : "Not yet"}</div></div>`; }).join("")}</div>`;
   }
-  const boss = [["OHP 30 kg × 10", "Overhead press", x => x.load_kg >= 30 && x.reps >= 10], ["Bench 60 kg × 8", "Barbell bench press", x => x.load_kg >= 60 && x.reps >= 8], ["10 strict pull-ups", "Pull-ups", x => x.reps >= 10]];
-  return `<div class="card"><h2><span>Phase bosses</span></h2>${boss.map(([n, ex, f]) => { const beat = sets.some(s => s.exercise === ex && f(s)); return `<div class="row"><div class="l"><b>${n}</b></div><div class="r ${beat ? "ok" : ""}">${beat ? "Defeated" : "Not yet"}</div></div>`; }).join("")}</div>`;
+  const boss = mesoBosses(sets), since = iso(MESO2_START);
+  return `<div class="card"><h2><span>Mesocycle 2 bosses</span></h2><div class="note">Beat your best from mesocycle 1 by about 5%</div>${boss.map(([n, ex, f]) => { const beat = sets.some(s => s.exercise === ex && (s.date || "") >= since && f(s)); return `<div class="row"><div class="l"><b>${n}</b></div><div class="r ${beat ? "ok" : ""}">${beat ? "Defeated" : "Not yet"}</div></div>`; }).join("")}</div>`;
 }
 function xpStrip() {
   const x = xp(), w = weekStats(mondayOf(today())), q = quests(w);

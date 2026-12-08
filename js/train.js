@@ -947,6 +947,9 @@ function initWheels() {
       if (k === "reps") ui.reps = v; else if (k === "rir") ui.rir = v === "" ? null : +v; else ui.load = +v;
       const lb = document.getElementById("logbtn"); if (lb) lb.textContent = `Log ${ui.reps || "–"} × ${BW(ui.ex) ? "BW" : ui.load + " kg"}`;
       t = setTimeout(() => { try { navigator.vibrate?.(5); } catch { } }, 90); }, { passive: true });
+    // block any sideways drag on the wheel (iOS can otherwise pan the page horizontally)
+    let sx = 0, sy = 0; w.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    w.addEventListener("touchmove", e => { const dx = Math.abs(e.touches[0].clientX - sx), dy = Math.abs(e.touches[0].clientY - sy); if (dx > dy) e.preventDefault(); }, { passive: false });
     w.addEventListener("click", e => { const it = e.target.closest(".wi"); if (it) w.scrollTo({ top: items.indexOf(it) * h, behavior: "smooth" }); });
   }
 }

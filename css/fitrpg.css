@@ -269,3 +269,7 @@ div.nwheel.static{display:grid;place-items:center;font-size:22px;color:var(--tex
 .wheel{overflow-x:hidden!important;touch-action:pan-y!important;overscroll-behavior:contain!important}
 .wcol,.wheels{overflow:hidden;touch-action:pan-y}
 .wi{width:100%;box-sizing:border-box;white-space:nowrap}
+/* Nothing may scroll the page sideways */
+html,body{overflow-x:hidden!important;overscroll-behavior-x:none}
+@supports (overflow:clip){html,body{overflow-x:clip!important}}
+#v-train,.logger,.card{max-width:100%;min-width:0}

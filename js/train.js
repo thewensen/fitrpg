@@ -425,6 +425,7 @@ async function finishSession() {
     nextTime(doc, rows.filter(r => r.session === doc.session).sort((a, b) => a.order - b.order));
   }
   ui.override = null; ui.ex = null; ui.exClosed = false; toast("Session complete"); setTimeout(checkAch, 400);
+  ui.view = "quests"; window.scrollTo(0, 0); // leave Today so the next workout can't be tapped by accident
 
   if (!doc.notion && hasMcp()) syncNotion(doc).then(ok => { if (ok) { doc.notion = true; saveSession(doc); } toast(ok ? "Synced to Notion" : "Notion sync pending: Claude will sync it"); });
   render();

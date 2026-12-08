@@ -365,3 +365,13 @@ html.cx[data-skin] :is(.segb.on,.tabbar button.on,nav#nav button.on,nav#nav .tab
 html.cx[data-skin] :is(.ev:not(.plan),.msg.me,.badge){color:var(--on-tint)!important}
 html.cx[data-skin] .cal .ev.run{color:#0a0b0d!important}
 html.cx[data-skin] .chipb.on,html.cx[data-skin] .chip.on{color:var(--on-fill)!important}
+/* Settings: compact, consistent with other tabs */
+html[data-skin] #v-settings .row{padding:6px 0!important;min-height:0!important}
+html[data-skin] #v-settings .row .l b{font:400 14px/19px var(--font)!important}html[data-skin] #v-settings .row .l span{font-size:12.5px!important}
+html[data-skin] #v-settings .acts{gap:8px!important;margin-top:8px!important;flex-wrap:wrap!important}
+html[data-skin] #v-settings .btn{padding:8px 12px!important;font-size:13.5px!important;min-height:0!important;border-radius:10px!important}
+html[data-skin] #v-settings .note.small{font-size:12.5px!important;margin:0 0 8px!important}
+html[data-skin] #v-settings .thc{padding:9px!important;border-radius:12px!important}
+html[data-skin] #v-settings .thc b{font-size:14px!important;margin-top:6px!important}html[data-skin] #v-settings .thc span{font-size:12px!important}html[data-skin] #v-settings .thc em{font-size:11.5px!important}
+html[data-skin] #v-settings .tprof{gap:8px!important}
+html[data-skin] #v-settings .tcols input[type=color]{height:34px!important}

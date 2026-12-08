@@ -62,6 +62,7 @@ function render() {
             <label>Sets<input type="number" min="1" max="10" inputmode="numeric" value="${t.sets}" data-pi="sets" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
             <label>Reps<input type="text" inputmode="numeric" value="${t.lo}${t.hi !== t.lo ? "–" + t.hi : ""}" data-pi="reps" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
             <label>Load<input type="text" value="${esc(x.load || "")}" placeholder="kg or BW" data-pi="load" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
+            <label class="exss">Superset<select data-pi="ss" data-n="${esc(n)}" data-x="${esc(x.exercise)}"><option value="">None</option>${rs.filter(o => o.exercise !== x.exercise).map(o => `<option ${x.ss === o.exercise ? "selected" : ""}>${esc(o.exercise)}</option>`).join("")}</select></label>
 
           </div>
           <div class="exa"><button class="ib" data-p="up" data-n="${esc(n)}" data-i="${i}" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button class="ib" data-p="down" data-n="${esc(n)}" data-i="${i}" ${i < rs.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button class="ib" data-p="del" data-n="${esc(n)}" data-x="${esc(x.exercise)}" aria-label="Remove exercise">✕</button></div>
@@ -126,6 +127,11 @@ export function onChange(e) {
   if (k === "sets") r.target = fmtT(Math.max(1, Math.min(10, +t.value || 1)), cur.lo, cur.hi);
   if (k === "reps") { const m = t.value.match(/(\d+)\s*(?:[–-]\s*(\d+))?/); if (m) r.target = fmtT(cur.sets, +m[1], +(m[2] || m[1])); }
   if (k === "load") r.load = t.value.trim();
+  if (k === "ss") { // pair both ways; unpair any old partners
+    for (const o of rowsOf(n)) if (o.exercise === r.ss || o.ss === r.exercise || (t.value && (o.exercise === t.value || o.ss === t.value))) { if (o !== r) delete o.ss; }
+    if (t.value) { r.ss = t.value; const p = row(n, t.value); if (p) p.ss = r.exercise; } else delete r.ss;
+    P.dirty = true; render(); return true;
+  }
   P.dirty = true; const sb = P.el.querySelector(".savebar"); if (!sb) render(); return true;
 }
 export function onSubmit(e) {

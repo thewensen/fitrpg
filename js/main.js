@@ -1,7 +1,7 @@
 // FitRPG shell: setup / unlock screens, the bottom tab bar, sync status and settings.
 import * as store from "./store.js";
 import { $, esc, toast } from "./core.js";
-import * as program from "./program.js?v=21";
+import * as program from "./program.js?v=23";
 
 const ICON = {
   today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
@@ -64,7 +64,7 @@ async function enter(user) {
   await store.start(user.id);
   try { const t = await store.db.doc("settings/theme").get(); if (t.exists && t.data().p) theme.apply(t.data()); } catch { }
   window.__ilUid = me.id; try { await (await import("./exinfo.js")).loadCustom(); } catch { }
-  train = await import("./train.js?v=22");
+  train = await import("./train.js?v=23");
   await train.mount($("#v-train"));
   if (store.count("program") === 0) return onboarding();
   afterSetup();

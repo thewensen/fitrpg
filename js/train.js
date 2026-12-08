@@ -96,7 +96,7 @@ async function subscribe() {
   if (subscribed) return; subscribed = true;
   db = await getDb();
   if (!db) { D.err = "Open Brain OS in claude.ai to load your program."; D.ready = true; render(); return; }
-  const got = { s: 0, t: 0, r: 0 }, done = () => { if (got.s && got.t && got.r) { D.ready = true; cache(); } render(); };
+  const got = { s: 0, t: 0, r: 0 }, done = () => { if (got.s && got.t && got.r) { D.ready = true; cache(); if (!window.__achInit) { window.__achInit = 1; try { if (!localStorage.getItem(ACHK())) checkAch(); } catch { } } } render(); };
   db.collection("sessions").onSnapshot(q => { D.sessions = clone(q.docs.map(d => d.data()).filter(Boolean)); got.s = 1; done(); }, e => { D.err = "Couldn't load sessions (" + (e.code || "error") + ")."; render(); });
   db.collection("runs").onSnapshot(q => { D.runs = clone(q.docs.map(d => d.data()).filter(Boolean)).filter((r, i, a) => a.findIndex(x => x.date === r.date && x.plan_week === r.plan_week && x.session === r.session && x.source === r.source) === i); got.r = 1; done(); }, () => { got.r = 1; done(); });
   db.doc("settings/profile").onSnapshot(d => { PROF = d.exists ? d.data() : null; setLifts(); if (D.ready) render(); }, () => { });
@@ -369,7 +369,7 @@ async function logSet() {
   const row = { exercise: ex, muscle: muscleOf(ex), set: n, load_kg: BW(ex) ? 0 : ui.load, bodyweight: BW(ex), reps }; if (ui.rir !== null) row.rir = ui.rir;
   doc.sets.push(row); doc.week = weekOf(doc.date); if (!doc.started) doc.started = new Date().toISOString(); doc.updated = new Date().toISOString();
   if (!(await saveSession(doc))) return;
-  ui.reps = ""; ui.rir = null; ui.repsOther = false;
+  ui.reps = ""; ui.rir = null; ui.repsOther = false; setTimeout(checkAch, 4600);
   { const t = tg.find(r => r.exercise === ex), tp = t && topOf(t.target), lo = t && +((String(t.target).match(/(\d+)\s*[–-]/) || [])[1] || 0), preg = PROF && PROF.goal === "preg", done = doc.sets.filter(x => x.exercise === ex && !x.skipped);
     if (tp) {
       const all = done.length >= nOf(tg, ex) && done.every(x => x.reps >= tp), w = BW(ex) ? "" : ` ${ui.load} kg`;
@@ -381,15 +381,18 @@ async function logSet() {
       coachToast(...v);
     } }
   setTimeout(() => { const g = xp().total - before; if (g > 0) toast("+" + g + " XP"); }, 300);
-  const cnt = e => doc.sets.filter(x => x.exercise === e && !x.skipped).length, pt = (doc.ss || {})[ex];
-  if (pt && cnt(pt) < n && cnt(pt) < nOf(tg, pt)) { ui.ex = pt; ui.load = exLoad(pt, doc); toast("Superset → " + pt); render(); return; }
+  const cnt = e => doc.sets.filter(x => x.exercise === e && !x.skipped).length, pt = ssOf(doc)[ex];
+  // alternate A → B → A …: go to the partner whenever it has sets left and isn't ahead
+  if (pt && cnt(pt) <= n && cnt(pt) < nOf(tg, pt)) { ui.ex = pt; ui.load = exLoad(pt, doc); toast("Superset → " + pt); render(); return; }
   startTimer(REST(ex), ex);
   if (n >= nOf(tg, ex)) { const t = tg.find(r => r.exercise === ex), nx = tg.find(r => r.order > (t?.order ?? 99) && !doc.sets.some(x => x.exercise === r.exercise)); ui.ex = nx ? nx.exercise : null; if (nx) ui.load = parseLoad(nx.load); }
   render();
 }
 async function undoSet(ex) { const doc = clone(curDoc()), i = doc.sets.map(x => x.exercise).lastIndexOf(ex); if (i < 0) return; doc.sets.splice(i, 1); if (await saveSession(doc)) { toast("Set removed"); render(); } }
 async function skipEx(ex) { const doc = clone(curDoc()); if (doc.sets.some(x => x.exercise === ex && !x.skipped)) { toast("Already has sets"); return; } doc.sets = doc.sets.filter(x => x.exercise !== ex); doc.sets.push({ exercise: ex, muscle: muscleOf(ex), skipped: true }); if (await saveSession(doc)) { ui.ex = null; render(); } }
-async function setSuperset(a, b) { const doc = clone(curDoc()), ss = doc.ss || {}; for (const k of [a, b, ss[a], ss[b]]) if (k) delete ss[k]; if (b) { ss[a] = b; ss[b] = a; } doc.ss = ss; ui.ssPick = false; if (await saveSession(doc)) { toast(b ? "Superset: " + a + " + " + b : "Superset removed"); render(); } }
+// Supersets: planned pairs from Program, overridden by changes made in today's session ("" means removed today)
+function ssOf(doc) { const m = {}; for (const r of targetsFor(doc.session)) if (r.ss) m[r.exercise] = r.ss; for (const [k, v] of Object.entries(doc.ss || {})) m[k] = v; for (const k in m) if (!m[k]) delete m[k]; return m; }
+async function setSuperset(a, b) { const doc = clone(curDoc()), cur = ssOf(doc), ss = doc.ss || {}; for (const k of [a, b, cur[a], cur[b]]) if (k) ss[k] = ""; if (b) { ss[a] = b; ss[b] = a; } doc.ss = ss; ui.ssPick = false; if (await saveSession(doc)) { toast(b ? "Superset: " + a + " + " + b : "Superset removed"); render(); } }
 async function syncNotion() { return false; } // Notion sync lives in Brain OS only
 async function finishSession() {
   const doc = clone(curDoc());
@@ -421,7 +424,7 @@ async function finishSession() {
     try { await db.doc("program/targets").set({ rows, updated: new Date().toISOString() }); D.targets = { rows }; } catch { toast("Targets not saved"); }
     nextTime(doc, rows.filter(r => r.session === doc.session).sort((a, b) => a.order - b.order));
   }
-  ui.override = null; ui.ex = null; ui.exClosed = false; toast("Session complete");
+  ui.override = null; ui.ex = null; ui.exClosed = false; toast("Session complete"); setTimeout(checkAch, 400);
 
   if (!doc.notion && hasMcp()) syncNotion(doc).then(ok => { if (ok) { doc.notion = true; saveSession(doc); } toast(ok ? "Synced to Notion" : "Notion sync pending: Claude will sync it"); });
   render();
@@ -696,10 +699,23 @@ function nextTime(doc, rows) {
   m.addEventListener("click", e => { if (e.target === m || e.target.closest("[data-xi=close]")) m.remove(); });
   document.body.append(m);
 }
+// Achievement alerts: compare quests and trophy tiers with what this device last saw; celebrate anything new
+const ACHK = () => "il-ach-" + (window.__ilUid || "");
+function achSnap() { const wk = mondayOf(today()), q = {}; for (const [t, , a, b] of quests(weekStats(wk))) q[t] = a >= b; const tr = {}; for (const t of trophies(0)) tr[t.id] = t.tier; return { wk, q, tr }; }
+function checkAch() {
+  let old = null; try { old = JSON.parse(localStorage.getItem(ACHK()) || "null"); } catch { }
+  const now = achSnap(); try { localStorage.setItem(ACHK(), JSON.stringify(now)); } catch { }
+  if (!old) return; // first run on this device: just remember
+  const wins = [];
+  if (old.wk === now.wk) for (const [t, ok] of Object.entries(now.q)) if (ok && !old.q[t]) wins.push(["Weekly quest complete", t + " · +50 XP"]);
+  const TT = trophies(0);
+  for (const t of TT) if (t.tier > (old.tr[t.id] || 0)) wins.push([t.single ? "Achievement unlocked" : `${TIERS[t.tier]} trophy`, t.name + (t.single ? "" : " · +" + [0, 25, 50, 100][t.tier] + " XP")]);
+  wins.forEach((w, i) => setTimeout(() => { coachToast("ach", w[0], w[1]); beep(784, .12); beep(1047, .12, .12); beep(1568, .25, .24); try { navigator.vibrate?.([40, 60, 40, 60, 120]); } catch { } }, 900 + i * 5000));
+}
 let CT = null;
 function coachToast(k, title, sub) {
   let t = document.getElementById("coachToast"); if (!t) { t = document.createElement("div"); t.id = "coachToast"; t.setAttribute("role", "status"); document.body.append(t); }
-  t.className = "ctoast on k-" + k; t.innerHTML = `<i>${k === "up" ? "▲" : k === "down" ? "!" : "✓"}</i><div><b>${esc(title)}</b><span>${esc(sub)}</span></div>`;
+  t.className = "ctoast on k-" + k; t.innerHTML = `<i>${k === "up" ? "▲" : k === "down" ? "!" : k === "ach" ? "★" : "✓"}</i><div><b>${esc(title)}</b><span>${esc(sub)}</span></div>`;
   clearTimeout(CT); CT = setTimeout(() => t.classList.remove("on"), 4500);
 }
 function debrief(doc) {
@@ -768,7 +784,7 @@ function logger(ex, n, doc) {
   const bw = BW(ex), [lo, hi] = repRange(ex);
   if (ui.reps === "") { const prev = doc.sets.filter(x => x.exercise === ex && !x.skipped).pop(), last = lastSetsFor(ex, doc.date)?.sets[n - 1]; ui.reps = String(prev ? prev.reps : last ? last.reps : hi); }
   const r = +ui.reps || 0, c0 = Math.max(1, Math.min(lo - 1, r - 2)), chips = []; for (let i = c0; chips.length < 7; i++) chips.push(i);
-  const ss = (doc.ss || {})[ex];
+  const ss = ssOf(doc)[ex];
   return `<div class="logger">
     <div class="lbl">Set ${n} · reps</div>
     <div class="chips cwrap">${chips.map(i => `<button class="chipb ${i === r ? "on" : ""} ${i >= lo && i <= hi ? "inr" : ""}" data-tr="reps" data-v="${i}">${i}</button>`).join("")}${ui.repsOther || !chips.includes(r) ? `<input class="repsin" data-tr-in="reps" inputmode="numeric" value="${chips.includes(r) ? "" : esc(ui.reps)}" placeholder="#" aria-label="Reps">` : `<button class="chipb" data-tr="reps-other" aria-label="Other number">…</button>`}</div>
@@ -785,7 +801,7 @@ function vToday() {
   const doc = curDoc(), name = doc.session, tg = targetsFor(name), { prs } = prsFor();
   const exs = [...tg.map(r => r.exercise), ...(doc.plan || []).filter(e => !tg.some(r => r.exercise === e)), ...doc.sets.map(x => x.exercise).filter((e, i, a) => a.indexOf(e) === i && !tg.some(r => r.exercise === e) && !(doc.plan || []).includes(e))];
   if (ui.ex && !exs.includes(ui.ex)) exs.push(ui.ex);
-  const SS = doc.ss || {}; for (let i = 0; i < exs.length; i++) { const p = SS[exs[i]], j = exs.indexOf(p); if (p && j > i + 1) { exs.splice(j, 1); exs.splice(i + 1, 0, p); } } ui._exs = exs;
+  const SS = ssOf(doc); for (let i = 0; i < exs.length; i++) { const p = SS[exs[i]], j = exs.indexOf(p); if (p && j > i + 1) { exs.splice(j, 1); exs.splice(i + 1, 0, p); } } ui._exs = exs;
   const doneOf = ex => doc.sets.filter(x => x.exercise === ex && !x.skipped), skipOf = ex => doc.sets.some(x => x.exercise === ex && x.skipped), finished = ex => skipOf(ex) || doneOf(ex).length >= nOf(tg, ex);
   if (!ui.ex && !ui.exClosed && !doc.done) { const nx = exs.find(e => !finished(e)); if (nx) openEx(nx, doc); }
   const totS = exs.reduce((a, e) => a + nOf(tg, e), 0), doneS = exs.reduce((a, e) => a + Math.min(nOf(tg, e), doneOf(e).length), 0), doneE = exs.filter(finished).length;
@@ -920,7 +936,7 @@ export function onClick(e) {
     case "log": logSet(); break;
     case "undo": undoSet(ex); break;
     case "skip": skipEx(ex); break;
-    case "ss": if ((doc.ss || {})[ex]) setSuperset(ex, null); else { ui.ssPick = !ui.ssPick; render(); } break;
+    case "ss": if (ssOf(doc)[ex]) setSuperset(ex, null); else { ui.ssPick = !ui.ssPick; render(); } break;
     case "sswith": setSuperset(ex, b.dataset.with); break;
     case "rest": startTimer(REST(ex), ex); break;
     case "finish": finishSession(); break;

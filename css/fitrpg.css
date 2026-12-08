@@ -216,3 +216,4 @@ html[data-skin] .xpstrip .lvl{display:inline-flex!important;align-items:center!i
 .ctoast b{display:block;font-size:14.5px;color:var(--text)}.ctoast span{font-size:12.5px;color:var(--text-2)}
 @media (min-width:900px){.ctoast{bottom:28px}}
 .nexttime h3.nth{margin:4px 0!important;font-size:26px!important;line-height:1.1}
+.ctoast.k-ach{border-color:var(--tint)}.ctoast.k-ach i{background:var(--tint);color:var(--on-tint,#0a0b0d)}

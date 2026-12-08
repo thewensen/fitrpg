@@ -1,11 +1,11 @@
 /* Take a tour: walks through every tab and spotlights the key parts inside each one */
 const STEPS = [
-  { t: "Welcome to Iron Ledger", b: "A quick tour of every section and what lives in it. About a minute." },
+  { t: "Welcome to Iron Ledger", b: "Iron Ledger tells you exactly what to lift next: ▲ go up, = same weight and beat your reps, ▼ reset lighter. Here is where everything lives." },
   // Today
   { go: "0", sel: '[data-dock="0"]', t: "Today", b: "Your training day starts here." },
   { go: "0", sel: ".xpstrip", t: "Level and XP", b: "Every set, session and record earns XP. Fill the bar to level up." },
   { go: "0", sel: '[data-tr="finish"]', card: true, t: "Today's workout", b: "The session due today. Tap its name to switch workouts, and tap Finish when you're done so your targets update." },
-  { go: "0", sel: '[data-tr="log"]', card: true, t: "Log your sets", b: "Pick the reps, load and how many reps you had left in the tank (RIR), then log the set. Your last result shows what to beat." },
+  { go: "0", sel: '[data-tr="log"]', card: true, t: "Log your sets", b: "The big number is what to lift today, with the coach call beside it: ▲ go up, = beat your reps, ▼ reset lighter. Log each set and you get an instant verdict; tap Finish for your Next time summary." },
   // Quest
   { go: "1", sel: '[data-dock="1"]', t: "Quest", b: "The game side of your training." },
   { go: "1", sel: ".classcard", t: "Your class", b: "Your class comes from your strongest lifts. Your rank goes up as your weakest benchmark improves." },

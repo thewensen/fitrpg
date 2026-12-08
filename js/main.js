@@ -27,7 +27,7 @@ async function boot() {
   authView("in");
 }
 function authView(mode, msg = "", ok = "") {
-  const T = { in: ["Iron Ledger", "Sign in to your training log."], up: ["Create account", "One account, all your devices."], reset: ["Reset password", "We'll email you a link."], newpw: ["New password", "Choose a new password."] }[mode];
+  const T = { in: ["Iron Ledger", "The training log that tells you exactly what to lift next."], up: ["Create account", "Log your sets. Iron Ledger tells you exactly what to lift next."], reset: ["Reset password", "We'll email you a link."], newpw: ["New password", "Choose a new password."] }[mode];
   screen(gateHead(T[0], T[1]) + `<form id="authF" class="gform" data-mode="${mode}">
     ${mode !== "newpw" ? `<label class="lbl">Email</label><input id="em" type="email" autocomplete="email" required value="${esc(localStorage.getItem("il-email") || "")}">` : ""}
     ${mode !== "reset" ? `<label class="lbl">Password</label><input id="pw" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" minlength="8" required>` : ""}
@@ -64,14 +64,14 @@ async function enter(user) {
   await store.start(user.id);
   try { const t = await store.db.doc("settings/theme").get(); if (t.exists && t.data().p) theme.apply(t.data()); } catch { }
   window.__ilUid = me.id; try { await (await import("./exinfo.js")).loadCustom(); } catch { }
-  train = await import("./train.js?v=21");
+  train = await import("./train.js?v=22");
   await train.mount($("#v-train"));
   if (store.count("program") === 0) return onboarding();
   afterSetup();
 }
 async function afterSetup(to) {
   if (to) { view = to; show(); }
-  const tour = await import("./tour.js?v=14");
+  const tour = await import("./tour.js?v=22");
   if (!tour.seen(me.id)) setTimeout(() => { if (!to) { view = "train"; show(); } tour.start(me.id); }, 400);
 }
 let ob = null;
@@ -107,7 +107,7 @@ document.addEventListener("click", async e => {
     const k = a.dataset.a;
     if (k === "sync") { await store.syncNow(); toast("Synced"); }
     if (k === "onboard") { onboarding(); return; }
-    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=14")).start(me.id); }
+    if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=22")).start(me.id); }
     if (k === "export") { const j = await store.exportAll(), a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(j, null, 2)], { type: "application/json" })); a.download = "iron-ledger-" + new Date().toISOString().slice(0, 10) + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast("Exported"); return; }
     if (k === "delacct") { if (prompt("This permanently deletes your account and every session, run and setting. Type DELETE to confirm.") !== "DELETE") return; try { await store.deleteAccount(); location.reload(); } catch (err) { toast("Couldn't delete: " + (err.message || err)); } return; }
     if (k === "signout") { await store.syncNow().catch(() => { }); store.clearLocal(); await store.auth.signOut(); location.reload(); }

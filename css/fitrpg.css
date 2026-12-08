@@ -195,3 +195,24 @@ html[data-skin] .xpstrip .lvl{display:inline-flex!important;align-items:center!i
 .xic{margin:0 0 16px;padding-left:20px;line-height:1.5;color:var(--text)}.xic li{margin:4px 0}
 .exinfo select{width:100%;box-sizing:border-box;margin-top:4px}
 .exinfo .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.exinfo a.btn{text-decoration:none}
+
+/* Coach calls */
+.cload{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:6px}
+.cload b{font:600 24px/1.1 var(--head,inherit);color:var(--text)}.cload span{color:var(--text-2);font-size:14px}
+.ccall{font:600 11.5px/1 var(--mono,monospace);font-style:normal;letter-spacing:.04em;padding:5px 9px;border-radius:999px;white-space:nowrap;border:1px solid currentColor}
+.ccall.c-up{background:var(--tint);border-color:var(--tint);color:var(--on-tint,#0a0b0d)}
+.ccall.c-same,.ccall.c-hold{color:var(--data)}
+.ccall.c-down{color:#e0912c}[data-skin$="light"] .ccall.c-down{color:#9a5a00}
+.ccall.c-new,.ccall.c-deload{color:var(--text-2)}
+.cwhy{margin-top:6px;font-size:13.5px;line-height:1.4;color:var(--data)}
+.ntrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--sep)}
+.ntrow b{display:block;font-size:15px}.ntrow span{font-size:12.5px;color:var(--text-2)}
+.ntkey{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0 4px;font-size:12px;color:var(--text-2)}
+.ntkey .c-up{color:var(--tint)}.ntkey .c-same{color:var(--data)}.ntkey .c-down{color:#e0912c}
+.ctoast{position:fixed;left:50%;transform:translate(-50%,20px);bottom:calc(150px + env(safe-area-inset-bottom));z-index:8500;display:flex;gap:12px;align-items:center;width:min(420px,calc(100vw - 28px));box-sizing:border-box;padding:12px 14px;border-radius:16px;background:var(--sheet,#1c1f24);border:1px solid var(--edge);box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:.25s}
+.ctoast.on{opacity:1;transform:translate(-50%,0)}
+.ctoast i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:color-mix(in srgb,var(--data) 20%,transparent);color:var(--data)}
+.ctoast.k-up i{background:var(--tint);color:var(--on-tint,#0a0b0d)}.ctoast.k-down i{background:color-mix(in srgb,#e0912c 22%,transparent);color:#e0912c}
+.ctoast b{display:block;font-size:14.5px;color:var(--text)}.ctoast span{font-size:12.5px;color:var(--text-2)}
+@media (min-width:900px){.ctoast{bottom:28px}}
+.nexttime h3.nth{margin:4px 0!important;font-size:26px!important;line-height:1.1}

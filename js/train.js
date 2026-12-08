@@ -65,6 +65,21 @@ const GENWU = {
   Upper: "3 min: arm circles · band pull-aparts ×15 · band dislocates ×10 · scap pull-ups ×5",
   Lower: "3 min: leg swings ×10/side · bodyweight squats ×10 · glute bridges ×10 · band side-steps ×10/side (knee)",
 };
+// The coach's call for an exercise: go up, same weight + beat reps, reset lighter, hold, or first time
+function callOf(t, ex) {
+  const note = String(t.note || ""), load = parseFloat(t.load) || 0, last = lastSetsFor(ex, today());
+  let c = t.call || (isDeload() ? "deload" : /^Up from/.test(note) ? "up" : /^Stalled/.test(note) ? "down" : /^Hold steady|^Same again/.test(note) ? "hold" : /^Beat/.test(note) ? "same" : last ? "same" : "new");
+  const prev = parseFloat((note.match(/Up from ([\d.]+)/) || [])[1]) || 0, reps = (note.match(/Beat (.+)$/) || note.match(/Same again: (.+)$/) || [])[1], top = topOf(t.target);
+  const L = {
+    up: [`▲ +${prev && load ? +(load - prev).toFixed(1) : STEP(ex)} kg`, `You hit ${top || "the top of the range"} on every set${prev ? ` at ${prev} kg` : ""}, so the weight goes up.`],
+    same: [`= beat reps`, reps ? `Same weight. Beat last time: ${reps}. Hit ${top || "the top"} on every set to earn the next increase.` : `Same weight. Hit ${top || "the top of the range"} on every set to earn an increase.`],
+    down: ["▼ reset", "No progress in 3 sessions, so it's about 10% lighter. Build back up from here."],
+    hold: ["= hold", "Keep the weight steady and comfortable, with 2–3 reps in reserve."],
+    deload: ["↓ deload", "Deload week: same weight, 2 sets, stop about 3 reps short."],
+    new: ["★ first time", "Pick a weight you could lift for 2 more reps. The app takes it from there."],
+  }[c] || ["", ""];
+  return { c, badge: L[0], why: L[1] };
+}
 const topOf = t => { const m = String(t || "").match(/(\d+)\s*[–-]\s*(\d+)/); return m ? +m[2] : null; };
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -355,6 +370,16 @@ async function logSet() {
   doc.sets.push(row); doc.week = weekOf(doc.date); if (!doc.started) doc.started = new Date().toISOString(); doc.updated = new Date().toISOString();
   if (!(await saveSession(doc))) return;
   ui.reps = ""; ui.rir = null; ui.repsOther = false;
+  { const t = tg.find(r => r.exercise === ex), tp = t && topOf(t.target), lo = t && +((String(t.target).match(/(\d+)\s*[–-]/) || [])[1] || 0), preg = PROF && PROF.goal === "preg", done = doc.sets.filter(x => x.exercise === ex && !x.skipped);
+    if (tp) {
+      const all = done.length >= nOf(tg, ex) && done.every(x => x.reps >= tp), w = BW(ex) ? "" : ` ${ui.load} kg`;
+      const v = preg ? ["ok", `Set ${n}: ${reps} reps`, "Keep it comfortable: 2–3 reps left in the tank"]
+        : all ? ["up", `Set ${n}: ${reps} reps · target hit`, BW(ex) ? "Every set at the top of the range. Add reps or a harder variation next time" : `Every set at the top of the range: next time it goes up from${w}`]
+        : reps >= tp ? ["up", `Set ${n}: ${reps} reps · top of range`, `Get ${tp} on every set and next time it goes up`]
+        : reps >= lo ? ["ok", `Set ${n}: ${reps} reps · on track`, `Get ${tp} on every set and next time it goes up`]
+        : ["down", `Set ${n}: ${reps} reps · below ${lo}`, "Keep the weight and aim for " + lo + "+ on the next set, or drop a little if form slips"];
+      coachToast(...v);
+    } }
   setTimeout(() => { const g = xp().total - before; if (g > 0) toast("+" + g + " XP"); }, 300);
   const cnt = e => doc.sets.filter(x => x.exercise === e && !x.skipped).length, pt = (doc.ss || {})[ex];
   if (pt && cnt(pt) < n && cnt(pt) < nOf(tg, pt)) { ui.ex = pt; ui.load = exLoad(pt, doc); toast("Superset → " + pt); render(); return; }
@@ -378,25 +403,26 @@ async function finishSession() {
       const done = doc.sets.filter(x => x.exercise === r.exercise && !x.skipped);
       if (!done.length) { r.note = doc.sets.some(x => x.exercise === r.exercise && x.skipped) ? "Skipped " + doc.date.slice(5) : r.note; continue; }
       const top = topOf(r.target), reps = done.map(x => x.reps);
-      if (BW(r.exercise)) { r.load = "BW"; r.note = PROF && PROF.goal === "preg" ? "Same again: " + reps.join(" / ") : "Beat " + reps.join(" / "); continue; }
+      if (BW(r.exercise)) { r.load = "BW"; const allTop = top && done.every(x => x.reps >= top); r.note = PROF && PROF.goal === "preg" ? "Same again: " + reps.join(" / ") : allTop ? "Up from " + Math.min(...reps) + " reps · add reps or a harder variation" : "Beat " + reps.join(" / "); r.call = PROF && PROF.goal === "preg" ? "hold" : allTop ? "up" : "same"; continue; }
       const max = Math.max(...done.map(x => x.load_kg));
-      if (isDeload(doc.date)) { r.note = "Deload done · back to " + (parseFloat(r.load) || max) + " kg next week"; continue; }
+      if (isDeload(doc.date)) { r.note = "Deload done · back to " + (parseFloat(r.load) || max) + " kg next week"; r.call = "deload"; continue; }
       // Stall check: no more weight, and no more total reps at that weight, three sessions running → drop 10% and build back up
       const tot = done.filter(x => x.load_kg === max).reduce((t, x) => t + x.reps, 0), prev = r.last || null;
       r.miss = prev && max <= prev.l && !(max === prev.l && tot > prev.r) ? (r.miss || 0) + 1 : 0; r.last = { l: max, r: tot };
-      if (r.miss >= 3 && !(PROF && PROF.goal === "preg")) { const dl = Math.max(STEP(), Math.round(max * .9 / 2.5) * 2.5); r.load = dl + sfx(r.load); r.note = `Stalled 3 sessions · reset to ${dl} kg and build back up`; r.miss = 0; r.last = null; continue; }
-      if (PROF && PROF.goal === "preg") { r.load = max + sfx(r.load); r.note = "Hold steady at " + max + " kg · keep 2–3 reps in reserve"; }
-      else if (top && done.every(x => x.reps >= top)) { r.load = (max + STEP(r.exercise)) + sfx(r.load); r.note = "Up from " + max + " kg"; }
-      else { r.load = max + sfx(r.load); r.note = "Beat " + reps.join(" / "); }
+      if (r.miss >= 3 && !(PROF && PROF.goal === "preg")) { const dl = Math.max(STEP(), Math.round(max * .9 / 2.5) * 2.5); r.load = dl + sfx(r.load); r.note = `Stalled 3 sessions · reset to ${dl} kg and build back up`; r.call = "down"; r.miss = 0; r.last = null; continue; }
+      if (PROF && PROF.goal === "preg") { r.load = max + sfx(r.load); r.note = "Hold steady at " + max + " kg · keep 2–3 reps in reserve"; r.call = "hold"; }
+      else if (top && done.every(x => x.reps >= top)) { r.load = (max + STEP(r.exercise)) + sfx(r.load); r.note = "Up from " + max + " kg"; r.call = "up"; }
+      else { r.load = max + sfx(r.load); r.note = "Beat " + reps.join(" / "); r.call = "same"; }
     }
     const nextName = ROT[(ROT.indexOf(doc.session) + 1) % ROT.length], base = new Date(doc.date + "T00:00:00");
     for (const r of rows) { r.next = r.session === nextName; if (r.session === doc.session) { const d = new Date(base); d.setDate(d.getDate() + 7); r.due = iso(d); } }
     const nd = new Date(base); if (DAYS[nextName] == null) nd.setDate(nd.getDate() + 1); else do { nd.setDate(nd.getDate() + 1); } while (nd.getDay() !== DAYS[nextName]);
     for (const r of rows) if (r.session === nextName) r.due = iso(nd);
     try { await db.doc("program/targets").set({ rows, updated: new Date().toISOString() }); D.targets = { rows }; } catch { toast("Targets not saved"); }
+    nextTime(doc, rows.filter(r => r.session === doc.session).sort((a, b) => a.order - b.order));
   }
   ui.override = null; ui.ex = null; ui.exClosed = false; toast("Session complete");
-  if (!doc.debriefed) { doc.debriefed = true; saveSession(doc); debrief(doc); }
+
   if (!doc.notion && hasMcp()) syncNotion(doc).then(ok => { if (ok) { doc.notion = true; saveSession(doc); } toast(ok ? "Synced to Notion" : "Notion sync pending: Claude will sync it"); });
   render();
 }
@@ -658,6 +684,24 @@ function loadCoach() {
   window.claude.use("tts").then(t => { CO.tts = t; if (ui.view === "coach") render(); }).catch(() => { });
   window.claude.use("dictation").then(d => { CO.dict = d; if (d && d.onResult) d.onResult(({ text }) => { CO.draft = text; const q = document.getElementById("coachQ"); if (q) q.value = text; }); if (ui.view === "coach") render(); }).catch(() => { });
 }
+// After Finish: what changes next time, per exercise
+function nextTime(doc, rows) {
+  if (!rows.length) return;
+  const m = document.createElement("div"); m.className = "sheet on exinfo nexttime";
+  const lbl = { up: "Goes up", same: "Same weight, beat your reps", down: "Reset lighter", hold: "Hold steady", deload: "Back to normal next week" };
+  m.innerHTML = `<div class="pane"><div class="lbl">${esc(doc.session)} · done</div><h3 class="nth">Next time</h3><p class="note">Here's what the app changed for your next ${esc(doc.session)}.</p>
+    ${rows.map(r => { if (!doc.sets.some(x => x.exercise === r.exercise && !x.skipped)) return `<div class="ntrow"><div><b>${esc(r.exercise)}</b><span>Not logged · target unchanged</span></div><i class="ccall c-new">${esc(BW(r.exercise) ? "BW" : r.load)}</i></div>`; const k = callOf(r, r.exercise); return `<div class="ntrow"><div><b>${esc(r.exercise)}</b><span>${esc(lbl[k.c] || r.note || "")}</span></div><i class="ccall c-${k.c}">${esc(({ up: "▲ ", down: "▼ ", deload: "↓ " }[k.c] || "= ") + (BW(r.exercise) ? (k.c === "up" ? "more reps" : "BW") : r.load))}</i></div>`; }).join("")}
+    <div class="ntkey"><span><b class="c-up">▲</b> go up</span><span><b class="c-same">=</b> same weight, more reps</span><span><b class="c-down">▼</b> reset lighter</span></div>
+    <div class="acts"><button class="btn pri" data-xi="close">Got it</button></div></div>`;
+  m.addEventListener("click", e => { if (e.target === m || e.target.closest("[data-xi=close]")) m.remove(); });
+  document.body.append(m);
+}
+let CT = null;
+function coachToast(k, title, sub) {
+  let t = document.getElementById("coachToast"); if (!t) { t = document.createElement("div"); t.id = "coachToast"; t.setAttribute("role", "status"); document.body.append(t); }
+  t.className = "ctoast on k-" + k; t.innerHTML = `<i>${k === "up" ? "▲" : k === "down" ? "!" : "✓"}</i><div><b>${esc(title)}</b><span>${esc(sub)}</span></div>`;
+  clearTimeout(CT); CT = setTimeout(() => t.classList.remove("on"), 4500);
+}
 function debrief(doc) {
   const by = {}; for (const x of doc.sets) (by[x.exercise] = by[x.exercise] || []).push(x);
   const lines = Object.entries(by).map(([e, xs]) => xs[0].skipped ? `${e}: skipped` : `${e}: ${xs.map(x => (x.bodyweight ? "BW" : x.load_kg) + "x" + x.reps + (x.rir != null ? "@" + x.rir : "")).join(", ")}`).join("\n");
@@ -759,7 +803,7 @@ function vToday() {
     if (finished(ex) && !on) { h += `<button class="card exdone" data-tr="ex" data-ex="${esc(ex)}"><span class="tick ok" aria-hidden="true">✓</span><b>${esc(ex)}</b><span>${skipOf(ex) ? "Skipped" : done.map(x => (x.bodyweight ? "BW" : x.load_kg) + "×" + x.reps).join(" · ")}</span></button>`; continue; }
     const last = lastSetsFor(ex, doc.date);
     h += `<div class="card ${on ? "exon" : ""}"><button class="exhead" data-tr="ex" data-ex="${esc(ex)}" aria-expanded="${on}"><div class="l"><h3>${esc(ex)} ${infoBtn(ex)}</h3>
-      ${SS[ex] ? `<div class="note" style="color:var(--tint)">Superset with ${esc(SS[ex])}</div>` : ""}<div class="note">${esc([t.load, t.target, t.note].filter(Boolean).join(" · "))}</div>
+      ${SS[ex] ? `<div class="note" style="color:var(--tint)">Superset with ${esc(SS[ex])}</div>` : ""}${(() => { const k = callOf(t, ex); return t.target === "Extra" ? `<div class="note">Extra exercise</div>` : `<div class="cload"><b>${esc(BW(ex) ? "Bodyweight" : t.load || "Pick a weight")}</b><span>${esc(t.target)}</span>${k.badge ? `<i class="ccall c-${k.c}">${esc(k.badge)}</i>` : ""}</div>${on ? `<div class="cwhy">${esc(k.why)}</div>` : ""}`; })()}
       ${last && on ? `<div class="note">Last time (${new Date(last.date + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" })}): ${last.sets.map(x => (x.bodyweight ? "BW" : x.load_kg) + "×" + x.reps).join(", ")}</div>` : ""}</div>
       <span class="tag ${done.length >= n ? "t-good" : ""}">${done.length}/${n}</span></button>
       ${done.length ? `<div class="chips cwrap">${done.map(x => `<span class="tag ${prs.has(doc.date + "|" + ex + "|" + x.set) ? "t-warn" : "t-muted"}">${x.bodyweight ? "BW" : x.load_kg + " kg"} × ${x.reps}${x.rir != null ? " @" + x.rir : ""}${prs.has(doc.date + "|" + ex + "|" + x.set) ? " · PR" : ""}</span>`).join("")}</div>` : ""}

@@ -5,6 +5,7 @@ import { db } from "./store.js";
 import { esc, toast } from "./core.js";
 import { EXLIB } from "./exlib.js";
 import { infoBtn, create as createEx } from "./exinfo.js";
+import { PRESETS, fresh as ivFresh, weekText, totalMin, words } from "./intervals.js";
 import { PLANS, build } from "./plans.js?v=5";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -24,6 +25,22 @@ export function mount(el) {
 const routine = () => P.routine || (P.rows.length ? clone(DEF_ROUTINE) : { rot: [], days: {} });
 const templates = () => { const r = routine(), names = [...new Set(P.rows.map(x => x.session))]; return [...r.rot.filter(n => names.includes(n) || true), ...names.filter(n => !r.rot.includes(n))].filter((n, i, a) => a.indexOf(n) === i); };
 const isCardio = x => { const l = EXLIB.find(z => z[0].toLowerCase() === String(x).toLowerCase()); return !!l && (l[3] === "C" || l[2] === "Cardio"); };
+// Interval plan editor for cardio rows: preset, current week, and each week's rounds × work / rest
+const m2 = s => +(s / 60).toFixed(2);
+function ivEditor(n, x) {
+  const iv = x.iv, a = `data-n="${esc(n)}" data-x="${esc(x.exercise)}"`;
+  const head = `<div class="ivhead"><label>Interval plan<select data-pi="ivpreset" ${a}><option value="">None (steady cardio)</option>${Object.entries(PRESETS).map(([k, p]) => `<option value="${k}" ${iv && iv.preset === k ? "selected" : ""}>${esc(p.name)}</option>`).join("")}${iv && iv.preset === "custom" ? `<option value="custom" selected>Custom</option>` : ""}</select></label>
+    ${iv ? `<label>Current week<select data-pi="ivwk" ${a}>${iv.plan.map((_, i) => `<option value="${i + 1}" ${i + 1 === iv.wk ? "selected" : ""}>Week ${i + 1}</option>`).join("")}</select></label>` : ""}</div>`;
+  if (!iv) return head;
+  const [W, Rr] = words(iv.mode);
+  return head + `<div class="ivt"><div class="ivr ivh"><span>Week</span><span>Rounds</span><span>${W} (min)</span><span>${Rr} (min)</span><span></span></div>
+    ${iv.plan.map(([k, w, r], i) => `<div class="ivr ${i + 1 === iv.wk ? "cur" : ""}"><span>${i + 1}</span>
+      <input type="number" min="1" max="30" inputmode="numeric" value="${k}" data-pi="ivn" data-i="${i}" ${a}>
+      <input type="number" min="0.25" max="120" step="0.25" inputmode="decimal" value="${m2(w)}" data-pi="iva" data-i="${i}" ${a}>
+      <input type="number" min="0" max="30" step="0.25" inputmode="decimal" value="${m2(r)}" data-pi="ivb" data-i="${i}" ${a}>
+      <button class="ib" data-p="ivdel" data-i="${i}" ${a} aria-label="Remove week" ${iv.plan.length > 1 ? "" : "disabled"}>✕</button></div>`).join("")}
+    <div class="acts"><button class="btn sm" data-p="ivadd" ${a}>Add week</button><span class="note small">Now: ${esc(weekText(iv))} · ~${totalMin(iv)} min</span></div></div>`;
+}
 const rowsOf = n => P.rows.filter(r => r.session === n).sort((a, b) => a.order - b.order);
 const parse = t => { const m = String(t || "").match(/(\d+)\s*×\s*(\d+)(?:\s*[–-]\s*(\d+))?/); return m ? { sets: +m[1], lo: +m[2], hi: +(m[3] || m[2]) } : { sets: 3, lo: 8, hi: 12 }; };
 const fmtT = (s, lo, hi) => `${s} × ${lo}${hi && hi !== lo ? "–" + hi : ""}`;
@@ -59,7 +76,7 @@ function render() {
       ${op ? `<div class="tplbody">
         ${rs.map((x, i) => { const t = parse(x.target); return `<div class="exr">
           <div class="exn"><b>${esc(x.exercise)} ${infoBtn(x.exercise)}</b><span>${x.note ? "Last result: " + esc(x.note) : "No sessions yet"}</span></div>
-          ${isCardio(x.exercise) ? `<div class="exf"><label>Minutes<input type="number" min="1" max="300" inputmode="numeric" value="${t.lo}" data-pi="mins" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label><label class="exss">Superset<select data-pi="ss" data-n="${esc(n)}" data-x="${esc(x.exercise)}"><option value="">None</option>${rs.filter(o => o.exercise !== x.exercise).map(o => `<option ${x.ss === o.exercise ? "selected" : ""}>${esc(o.exercise)}</option>`).join("")}</select></label></div>` : `
+          ${isCardio(x.exercise) ? ivEditor(n, x) + (x.iv ? "" : `<div class="exf"><label>Minutes<input type="number" min="1" max="300" inputmode="numeric" value="${t.lo}" data-pi="mins" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label><label class="exss">Superset<select data-pi="ss" data-n="${esc(n)}" data-x="${esc(x.exercise)}"><option value="">None</option>${rs.filter(o => o.exercise !== x.exercise).map(o => `<option ${x.ss === o.exercise ? "selected" : ""}>${esc(o.exercise)}</option>`).join("")}</select></label></div>`) : `
           <div class="exf">
             <label>Sets<input type="number" min="1" max="10" inputmode="numeric" value="${t.sets}" data-pi="sets" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
             <label>Reps<input type="text" inputmode="numeric" value="${t.lo}${t.hi !== t.lo ? "–" + t.hi : ""}" data-pi="reps" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
@@ -93,6 +110,9 @@ export function onClick(e) {
   const k = b.dataset.p, n = b.dataset.n, i = +b.dataset.i;
   if (k === "open") { P.open = P.open === n ? null : n; render(); return true; }
   if (k === "save") { save(); return true; }
+  if (k === "ivadd" || k === "ivdel") { const r = row(b.dataset.n, b.dataset.x); if (!r || !r.iv) return true;
+    if (k === "ivadd") r.iv.plan.push([...r.iv.plan[r.iv.plan.length - 1]]); else { r.iv.plan.splice(+b.dataset.i, 1); r.iv.wk = Math.min(r.iv.wk, r.iv.plan.length); }
+    r.iv.preset = "custom"; r.target = "1 × " + totalMin(r.iv); P.dirty = true; render(); return true; }
   if (k === "deload" || k === "deloff") {
     const rt = clone(routine()), d = new Date(); d.setDate(d.getDate() + 6);
     rt.deloadUntil = k === "deload" ? d.toISOString().slice(0, 10) : null; P.routine = rt;
@@ -129,6 +149,11 @@ export function onChange(e) {
   if (k === "sets") r.target = fmtT(Math.max(1, Math.min(10, +t.value || 1)), cur.lo, cur.hi);
   if (k === "reps") { const m = t.value.match(/(\d+)\s*(?:[–-]\s*(\d+))?/); if (m) r.target = fmtT(cur.sets, +m[1], +(m[2] || m[1])); }
   if (k === "load") r.load = t.value.trim();
+  if (k === "ivpreset") { if (!t.value) delete r.iv; else if (t.value !== "custom") { const keep = r.iv ? r.iv.wk : 1; r.iv = ivFresh(t.value); r.iv.wk = Math.min(keep, r.iv.plan.length); } if (r.iv) r.target = "1 × " + totalMin(r.iv); P.dirty = true; render(); return true; }
+  if (k === "ivwk" && r.iv) { r.iv.wk = +t.value; r.target = "1 × " + totalMin(r.iv); P.dirty = true; render(); return true; }
+  if ((k === "ivn" || k === "iva" || k === "ivb") && r.iv) { const i = +t.dataset.i, v = Math.max(0, +t.value || 0), row = r.iv.plan[i]; if (!row) return true;
+    if (k === "ivn") row[0] = Math.max(1, Math.round(v)); else if (k === "iva") row[1] = Math.max(15, Math.round(v * 60)); else row[2] = Math.round(v * 60);
+    r.iv.preset = "custom"; r.target = "1 × " + totalMin(r.iv); P.dirty = true; const sb = P.el.querySelector(".savebar"); if (!sb) render(); return true; }
   if (k === "mins") { const m = Math.max(1, Math.min(300, +t.value || 20)); r.target = `1 × ${m}`; r.load = ""; }
   if (k === "ss") { // pair both ways; unpair any old partners
     for (const o of rowsOf(n)) if (o.exercise === r.ss || o.ss === r.exercise || (t.value && (o.exercise === t.value || o.ss === t.value))) { if (o !== r) delete o.ss; }
@@ -150,7 +175,7 @@ export function onSubmit(e) {
     const lib = EXLIB.find(z => z[0].toLowerCase() === x.toLowerCase()), bw = lib && lib[2] === "Bodyweight";
     if (!lib) { createEx(x, c => { P.rows.push({ session: n, exercise: c[0], order: rowsOf(n).length + 1, target: "3 × 8–12", load: c[2] === "Bodyweight" ? "BW" : "", note: "", next: false, due: "" }); touch(); }); return true; }
     const cardio = lib && (lib[3] === "C" || lib[2] === "Cardio");
-    P.rows.push({ session: n, exercise: lib ? lib[0] : x, order: rowsOf(n).length + 1, target: cardio ? "1 × 30" : "3 × 8–12", load: bw && !cardio ? "BW" : "", note: "", next: false, due: "" });
+    P.rows.push({ session: n, exercise: lib ? lib[0] : x, order: rowsOf(n).length + 1, target: cardio ? "1 × 30" : "3 × 8–12", ...(lib && /interval/i.test(lib[0]) ? { iv: ivFresh("c25k") } : {}), load: bw && !cardio ? "BW" : "", note: "", next: false, due: "" });
     touch(); return true;
   }
   return false;

@@ -1,6 +1,7 @@
 // Onboarding for new users: a few questions, then a recommended plan built from the answers.
 import { db } from "./store.js";
 import { esc } from "./core.js";
+import { fresh as ivFresh, totalMin as ivMin } from "./intervals.js";
 import * as theme from "./theme.js?v=10";
 
 /* ---------- questions ---------- */
@@ -112,7 +113,7 @@ async function previewClick(e) {
 }
 export function toRows(p) {
   const rows = [];
-  p.w.forEach(w => w.xs.forEach(([exercise, target, load], i) => rows.push({ session: w.n, exercise, order: i + 1, target, load: load || "", note: "", next: false, due: "" })));
+  p.w.forEach(w => w.xs.forEach(([exercise, target, load, iv], i) => rows.push({ session: w.n, exercise, order: i + 1, target, load: load || "", note: "", next: false, due: "", ...(iv ? { iv } : {}) })));
   const rot = p.w.map(w => w.n); rows.forEach(r => r.next = r.session === rot[0]);
   return { rows, routine: { rot, days: Object.fromEntries(p.w.map(w => [w.n, w.d])) } };
 }
@@ -280,7 +281,7 @@ export function recommend(p) {
   const why = `${GW[goal]}. ${days === 6 && exp === "new" && !preg ? "4 days is a better start than 6, so this uses Upper / Lower (add days later). " : ""}${preg && asked > days ? "It caps training at 4 days a week to leave room for rest. " : ""}It trains every muscle ${freq} a week in about ${p.minutes || 45} minutes, ${eq.size && !(eq.size === 1 && eq.has("home")) ? "using what you have " + (PLACE[p.location] || "") : "using only your bodyweight"}.${p.age >= 50 && !preg ? " Starting weights are set a little lighter for your age; spend an extra few minutes warming up." : ""}${p.age && p.age < 18 ? " Starting weights are kept light: focus on technique before load, ideally with a coach." : ""}${preg ? " Check with your doctor or midwife before starting, and stop if anything feels wrong (pain, dizziness, bleeding or shortness of breath)." : ""}`;
   // Run-and-lift: cardio sessions on the days lifting leaves free
   if (cardioDays) { const used = new Set(w.map(x => x.d)), free = [3, 6, 0, 2, 4, 1, 5].filter(d => !used.has(d)), mins = PER[p.minutes] ? Math.min(45, p.minutes) : 30;
-    const C = [["Easy Run", [["Running", `1 × ${Math.max(20, mins)}`, ""]]], ["Intervals", [["Interval Run", "1 × 20", ""]]]];
+    const C = [["Easy Run", [["Running", `1 × ${Math.max(20, mins)}`, ""]]], ["Intervals", [(() => { const iv = ivFresh(exp === "new" ? "c25k" : "tenk"); return ["Interval Run", "1 × " + ivMin(iv), "", iv]; })()]]];
     C.slice(0, cardioDays).forEach(([n, xs], i) => w.push({ n, d: free[i], xs })); }
   return { name: name + (cardioDays ? ` + ${cardioDays} cardio` : ""), why, w, loads: !!bw && w.some(x => x.xs.some(e => /^\d/.test(e[2]))) };
 }

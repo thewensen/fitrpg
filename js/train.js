@@ -3,6 +3,7 @@
 import { esc, toast, getDb, hasMcp } from "./core.js";
 import { EXLIB } from "./exlib.js";
 import { infoBtn } from "./exinfo.js";
+import { phases as ivPhases, weekText, totalMin, words as ivWords } from "./intervals.js";
 
 const MESO_START = new Date("2026-10-26T00:00:00");
 // Routine: editable in the Program tab (program/routine). These are the defaults until one is saved.
@@ -69,6 +70,7 @@ const GENWU = {
 };
 // The coach's call for an exercise: go up, same weight + beat reps, reset lighter, hold, or first time
 function callOf(t, ex) {
+  if (t.iv) return t.call === "up" ? { c: "up", badge: "▲ week " + t.iv.wk, why: "You finished every round last time, so you're up a week." } : t.call === "same" ? { c: "same", badge: "= repeat week", why: "Not every round was finished last time. Same week again; finish them all to move up." } : t.call === "done" ? { c: "up", badge: "★ plan done", why: "You've completed the whole plan. Pick a new preset in Program, or keep repeating the last week." } : { c: "cardio", badge: "♥ intervals", why: `Week ${t.iv.wk} of ${t.iv.plan.length}. Finish every round to move up a week.` };
   if (CARDIO(ex)) { const m = String(t.note || "").match(/^Last: (.+)$/); return { c: "cardio", badge: "♥ cardio", why: m ? `Last time: ${m[1]}. Go a little longer or a little faster.` : "Steady pace you could hold a conversation at, unless it is an interval session." }; }
   const note = String(t.note || ""), load = parseFloat(t.load) || 0, last = lastSetsFor(ex, today());
   let c = t.call || (isDeload() ? "deload" : /^Up from/.test(note) ? "up" : /^Stalled/.test(note) ? "down" : /^Hold steady|^Same again/.test(note) ? "hold" : /^Beat/.test(note) ? "same" : last ? "same" : "new");
@@ -419,6 +421,11 @@ async function finishSession() {
       if (r.session !== doc.session) continue;
       const done = doc.sets.filter(x => x.exercise === r.exercise && !x.skipped);
       if (!done.length) { r.note = doc.sets.some(x => x.exercise === r.exercise && x.skipped) ? "Skipped " + doc.date.slice(5) : r.note; continue; }
+      if (r.iv) { const last = done[done.length - 1], fin = done.some(x => x.iv && x.iv.done);
+        if (fin && r.iv.wk >= r.iv.plan.length) { r.call = "done"; r.note = "Plan complete"; }
+        else if (fin) { r.iv.wk = Math.min(r.iv.plan.length, (last.iv?.wk || r.iv.wk) + 1); r.call = "up"; r.note = "Up to week " + r.iv.wk; }
+        else { r.call = "same"; r.note = "Repeat week " + r.iv.wk; }
+        r.target = "1 × " + totalMin(r.iv); continue; }
       if (CARDIO(r.exercise)) { const mins = done.reduce((t, x) => t + (x.minutes || x.reps || 0), 0), km = done.reduce((t, x) => t + (x.km || 0), 0); r.note = `Last: ${mins} min${km ? " · " + +km.toFixed(1) + " km" : ""}`; r.call = "cardio"; continue; }
       const top = topOf(r.target), reps = done.map(x => x.reps);
       if (BW(r.exercise)) { r.load = "BW"; const allTop = top && done.every(x => x.reps >= top); r.note = PROF && PROF.goal === "preg" ? "Same again: " + reps.join(" / ") : allTop ? "Up from " + Math.min(...reps) + " reps · add reps or a harder variation" : "Beat " + reps.join(" / "); r.call = PROF && PROF.goal === "preg" ? "hold" : allTop ? "up" : "same"; continue; }
@@ -748,9 +755,9 @@ function loadCoach() {
 function nextTime(doc, rows) {
   if (!rows.length) return;
   const m = document.createElement("div"); m.className = "sheet on exinfo nexttime";
-  const lbl = { up: "Goes up", same: "Same weight, beat your reps", down: "Reset lighter", hold: "Hold steady", deload: "Back to normal next week" };
+  const lbl0 = { up: "Goes up", same: "Same weight, beat your reps", down: "Reset lighter", hold: "Hold steady", deload: "Back to normal next week", cardio: "Cardio logged" };
   m.innerHTML = `<div class="pane"><div class="lbl">${esc(doc.session)} · done</div><h3 class="nth">Next time</h3><p class="note">Here's what the app changed for your next ${esc(doc.session)}.</p>
-    ${rows.map(r => { if (!doc.sets.some(x => x.exercise === r.exercise && !x.skipped)) return `<div class="ntrow"><div><b>${esc(r.exercise)}</b><span>Not logged · target unchanged</span></div><i class="ccall c-new">${esc(BW(r.exercise) ? "BW" : r.load)}</i></div>`; const k = callOf(r, r.exercise); return `<div class="ntrow"><div><b>${esc(r.exercise)}</b><span>${esc(lbl[k.c] || r.note || "")}</span></div><i class="ccall c-${k.c}">${esc(({ up: "▲ ", down: "▼ ", deload: "↓ " }[k.c] || "= ") + (BW(r.exercise) ? (k.c === "up" ? "more reps" : "BW") : r.load))}</i></div>`; }).join("")}
+    ${rows.map(r => { if (!doc.sets.some(x => x.exercise === r.exercise && !x.skipped)) return `<div class="ntrow"><div><b>${esc(r.exercise)}</b><span>Not logged · target unchanged</span></div><i class="ccall c-new">${esc(BW(r.exercise) ? "BW" : r.load)}</i></div>`; const k = callOf(r, r.exercise); return `<div class="ntrow"><div><b>${esc(r.exercise)}</b><span>${esc(r.iv ? r.note : lbl0[k.c] || r.note || "")}</span></div><i class="ccall c-${k.c}">${esc(r.iv ? (k.c === "up" ? "▲ week " + r.iv.wk : k.badge) : CARDIO(r.exercise) ? "♥ " + (r.note || "").replace(/^Last: /, "") : ({ up: "▲ ", down: "▼ ", deload: "↓ " }[k.c] || "= ") + (BW(r.exercise) ? (k.c === "up" ? "more reps" : "BW") : r.load))}</i></div>`; }).join("")}
     <div class="ntkey"><span><b class="c-up">▲</b> go up</span><span><b class="c-same">=</b> same weight, more reps</span><span><b class="c-down">▼</b> reset lighter</span></div>
     <div class="acts"><button class="btn pri" data-xi="close">Got it</button></div></div>`;
   m.addEventListener("click", e => { if (e.target === m || e.target.closest("[data-xi=close]")) m.remove(); });
@@ -785,18 +792,19 @@ function debrief(doc) {
 /* ---------- run interval timer ---------- */
 let R = (() => { try { return JSON.parse(localStorage.getItem("il-run") || "null"); } catch { return null; } })() || { t0: 0, w: 0, s: 0, paused: 0, pauseAt: 0 };
 let RH = null, lastPh = -1, lastSec = -1;
-function phases(w) { const [n, run, walk] = PLAN[w], P = [{ k: "walk", d: WU, l: "Warm-up walk" }]; for (let i = 1; i <= n; i++) { P.push({ k: "run", d: run, l: `Run ${i} of ${n}` }); if (walk && i < n) P.push({ k: "walk", d: walk, l: `Walk ${i} of ${n - 1}` }); } P.push({ k: "walk", d: CD, l: "Cool-down walk" }); return P; }
+function phases(w) { if (R.iv) return ivPhases(R.iv, w); const [n, run, walk] = PLAN[w], P = [{ k: "walk", d: WU, l: "Warm-up walk" }]; for (let i = 1; i <= n; i++) { P.push({ k: "run", d: run, l: `Run ${i} of ${n}` }); if (walk && i < n) P.push({ k: "walk", d: walk, l: `Walk ${i} of ${n - 1}` }); } P.push({ k: "walk", d: CD, l: "Cool-down walk" }); return P; }
 function runState() { if (!R.t0) return null; const P = phases(R.w), e = ((R.pauseAt || Date.now()) - R.t0 - R.paused) / 1000; let acc = 0; for (let i = 0; i < P.length; i++) { if (e < acc + P[i].d) return { P, i, left: acc + P[i].d - e, el: e, total: P.reduce((a, b) => a + b.d, 0) }; acc += P[i].d; } return { P, i: P.length, left: 0, el: e, total: acc, done: true }; }
 const saveR = () => { try { localStorage.setItem("il-run", JSON.stringify(R)); } catch { } };
 function vRun() {
-  const st = runState(), nr = nextRun(); if (!R.t0) { R.w = R.w || nr.w; R.s = R.s || nr.s; }
-  const [n, run, walk] = PLAN[R.w], C2 = 2 * Math.PI * 45, P = phases(R.w), ci = st ? st.i : -1;
-  return head("Run intervals") + `<div class="card runcard"><div class="lbl" id="rlabel">${st ? (st.done ? "Done" : esc(st.P[st.i].l)) : `Week ${R.w} · session ${R.s}`}</div>
+  const st = runState(), nr = R.iv ? { w: R.iv.wk, s: 1 } : nextRun(); if (!R.t0) { R.w = R.w || nr.w; R.s = R.s || nr.s; }
+  const [n, run, walk] = R.iv ? (R.iv.plan[R.w - 1] || [1, 600, 0]) : PLAN[R.w], C2 = 2 * Math.PI * 45, P = phases(R.w), ci = st ? st.i : -1;
+  return head(R.ex ? R.ex : "Run intervals") + `<div class="card runcard"><div class="lbl" id="rlabel">${st ? (st.done ? "Done" : esc(st.P[st.i].l)) : R.iv ? `Week ${R.w} of ${R.iv.plan.length} · ${esc(weekText(R.iv, R.w))}` : `Week ${R.w} · session ${R.s}`}</div>
     <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="var(--control)" stroke-width="8"/><circle id="rarc2" cx="50" cy="50" r="45" fill="none" stroke="var(--tint)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C2}" stroke-dashoffset="${C2}" transform="rotate(-90 50 50)"/></svg><b id="rnum">${st ? fmt(st.left) : fmt(WU + n * run + (n - 1) * walk + CD)}</b></div>
     <div class="rstrip">${P.map((p, i) => `<i class="${p.k}${i < ci ? " past" : ""}${i === ci ? " now" : ""}" style="flex:${p.d}"></i>`).join("")}</div>
     <div class="note" id="rnext"></div>
-    <div class="acts center">${R.t0 ? `<button class="btn" data-tr="rpause">${R.pauseAt ? "Resume" : "Pause"}</button><button class="btn" data-tr="rskip">Skip</button><button class="btn pri" data-tr="rfinish">${st && st.done ? "Log run" : "Finish"}</button>` : `<button class="btn pri" data-tr="rgo">Start run</button><button class="btn" data-tr="view" data-k="today">Back</button>`}</div></div>
-  ${R.t0 ? "" : `<div class="card"><div class="addp"><select data-tr-in="rw" aria-label="Plan week">${Object.keys(PLAN).map(k => `<option value="${k}" ${+k === R.w ? "selected" : ""}>Week ${k}: ${PLAN[k][0]} × ${fmt(PLAN[k][1])} run${PLAN[k][2] ? " / " + fmt(PLAN[k][2]) + " walk" : ""}</option>`).join("")}</select>
+    <div class="acts center">${R.t0 ? `<button class="btn" data-tr="rpause">${R.pauseAt ? "Resume" : "Pause"}</button><button class="btn" data-tr="rskip">Skip</button><button class="btn pri" data-tr="rfinish">${st && st.done ? "Log run" : "Finish"}</button>` : `<button class="btn pri" data-tr="rgo">Start run</button><button class="btn" data-tr="${R.iv ? "ivback" : "view"}" data-k="today">Back</button>`}</div></div>
+  ${R.t0 ? "" : R.iv ? `<div class="card"><div class="addp"><select data-tr-in="rw" aria-label="Plan week">${R.iv.plan.map((_, i) => `<option value="${i + 1}" ${i + 1 === R.w ? "selected" : ""}>Week ${i + 1}: ${esc(weekText(R.iv, i + 1))}</option>`).join("")}</select></div>
+    <div class="note">Your plan is on week ${R.iv.wk}. Warm up 5 min, cool down 5 min. Rising beeps mean ${ivWords(R.iv.mode)[0].toLowerCase()}, falling beeps mean ${ivWords(R.iv.mode)[1].toLowerCase()}. Finish every round to move up a week.</div></div>` : `<div class="card"><div class="addp"><select data-tr-in="rw" aria-label="Plan week">${Object.keys(PLAN).map(k => `<option value="${k}" ${+k === R.w ? "selected" : ""}>Week ${k}: ${PLAN[k][0]} × ${fmt(PLAN[k][1])} run${PLAN[k][2] ? " / " + fmt(PLAN[k][2]) + " walk" : ""}</option>`).join("")}</select>
     <select data-tr-in="rs" aria-label="Session"><option value="1" ${R.s === 1 ? "selected" : ""}>Session 1</option><option value="2" ${R.s === 2 ? "selected" : ""}>Session 2</option></select></div>
     <div class="note">Next due: week ${nr.w} · session ${nr.s}. Walk 5 min at 5 km/h, run at 9 km/h, cool down 5 min. Rising beeps mean run, falling beeps mean walk.</div></div>`}`;
 }
@@ -814,6 +822,15 @@ function runTick() {
 async function finishRun() {
   const st = runState(); if (!st) return; const P = st.P, e = Math.min(st.el, st.total); let runS = 0, walkS = 0, acc = 0;
   for (const p of P) { const d = Math.max(0, Math.min(p.d, e - acc)); if (p.k === "run") runS += d; else walkS += d; acc += p.d; }
+  if (R.iv && R.ex) { // interval exercise from the program: log it into today's session
+    const doc = clone(curDoc()), ex = R.ex, n = doc.sets.filter(x => x.exercise === ex && !x.skipped).length + 1, mins = Math.round((runS + walkS) / 60);
+    doc.sets = doc.sets.filter(x => !(x.exercise === ex && x.skipped));
+    doc.sets.push({ exercise: ex, muscle: "Cardio", set: n, cardio: true, minutes: mins, km: null, reps: mins, load_kg: 0, iv: { wk: R.w, done: !!st.done, work_min: Math.round(runS / 60) } });
+    doc.week = weekOf(doc.date); if (!doc.started) doc.started = new Date().toISOString(); doc.updated = new Date().toISOString();
+    const ok = await saveSession(doc);
+    R = { t0: 0, w: 0, s: 0, paused: 0, pauseAt: 0 }; saveR(); clearInterval(RH); RH = null; ui.view = "today";
+    if (ok) coachToast(st.done ? "up" : "ok", st.done ? "Every round done" : `${mins} min logged`, st.done ? "Tap Finish and next time moves up a week" : "Not every round finished: you'll repeat this week"); render(); return;
+  }
   const [n, run, walk] = PLAN[R.w], d = today();
   const doc = { date: d, week: weekOf(d), plan_week: R.w, session: R.s, detail: `${n} × (${run / 60} run / ${walk / 60} walk) + 5 min walk each end`, run_min: Math.round(runS / 60), walk_min: Math.round(walkS / 60), total_min: Math.round((runS + walkS) / 60), run_kmh: 9.5, walk_kmh: 5, dist_km: Math.round((runS / 3600 * 9.5 + walkS / 3600 * 5) * 100) / 100, surface: "treadmill", completed: !!st.done };
   if (db) { try { await db.doc("runs/" + d + "_W" + R.w + "S" + R.s).set(doc); D.runs = D.runs.filter(r => !(r.date === doc.date && r.plan_week === doc.plan_week && r.session === doc.session)).concat([doc]); cache(); toast("Run logged · +40 XP"); } catch { toast("Run not saved"); } }
@@ -838,7 +855,12 @@ function runCard() {
     <div class="acts"><button class="btn pri" type="submit">Save run</button></div></form></div>`;
 }
 function cardioLogger(ex, n, doc) {
-  const t = targetsFor(doc.session).find(r => r.exercise === ex), tm = +((String(t?.target || "").match(/×\s*(\d+)/) || [])[1] || 20);
+  const t0 = targetsFor(doc.session).find(r => r.exercise === ex);
+  if (t0 && t0.iv && !(ui.ivManual || {})[ex]) return `<div class="logger"><div class="lbl">Interval plan · week ${t0.iv.wk} of ${t0.iv.plan.length}</div>
+    <div class="ivnow"><b>${esc(weekText(t0.iv))}</b><span>about ${totalMin(t0.iv)} min with warm-up and cool-down</span></div>
+    <button class="btn pri wide" data-tr="ivgo" data-ex="${esc(ex)}">Start intervals</button>
+    <div class="acts"><button class="btn sm" data-tr="ivman" data-ex="${esc(ex)}">Log without timer</button><button class="btn sm" data-tr="skip" data-ex="${esc(ex)}">Skip</button></div></div>`;
+  const t = t0, tm = +((String(t?.target || "").match(/×\s*(\d+)/) || [])[1] || 20);
   if (ui.cmin == null || ui.cex !== ex) { ui.cex = ex; ui.cmin = tm; ui.ckm = null; }
   const kms = [null]; for (let k = 0.5; k <= 42.25; k += 0.5) kms.push(k);
   return `<div class="logger"><div class="lbl">Cardio</div><div class="wheels w2">
@@ -891,7 +913,7 @@ function vToday() {
     if (finished(ex) && !on) { h += `<button class="card exdone" data-tr="ex" data-ex="${esc(ex)}"><span class="tick ok" aria-hidden="true">✓</span><b>${esc(ex)}</b><span>${skipOf(ex) ? "Skipped" : done.map(x => x.cardio ? x.minutes + " min" + (x.km ? " · " + x.km + " km" : "") : (x.bodyweight ? "BW" : x.load_kg) + "×" + x.reps).join(" · ")}</span></button>`; continue; }
     const last = lastSetsFor(ex, doc.date);
     h += `<div class="card ${on ? "exon" : ""}"><button class="exhead" data-tr="ex" data-ex="${esc(ex)}" aria-expanded="${on}"><div class="l"><h3>${esc(ex)} ${infoBtn(ex)}</h3>
-      ${SS[ex] ? `<div class="note" style="color:var(--tint)">Superset with ${esc(SS[ex])}</div>` : ""}${(() => { const k = callOf(t, ex); const cmin = CARDIO(ex) ? +((String(t.target).match(/×\s*(\d+)/) || [])[1] || 20) : 0; return t.target === "Extra" ? `<div class="note">Extra exercise</div>` : `<div class="cload"><b>${esc(CARDIO(ex) ? cmin + " min" : BW(ex) ? "Bodyweight" : t.load || "Pick a weight")}</b><span>${esc(CARDIO(ex) ? "cardio" : t.target)}</span>${k.badge ? `<i class="ccall c-${k.c}">${esc(k.badge)}</i>` : ""}</div>${on ? `<div class="cwhy">${esc(k.why)}</div>` : ""}`; })()}
+      ${SS[ex] ? `<div class="note" style="color:var(--tint)">Superset with ${esc(SS[ex])}</div>` : ""}${(() => { const k = callOf(t, ex); const cmin = CARDIO(ex) ? +((String(t.target).match(/×\s*(\d+)/) || [])[1] || 20) : 0; return t.target === "Extra" ? `<div class="note">Extra exercise</div>` : `<div class="cload"><b>${esc(t.iv ? "Week " + t.iv.wk + "/" + t.iv.plan.length : CARDIO(ex) ? cmin + " min" : BW(ex) ? "Bodyweight" : t.load || "Pick a weight")}</b><span>${esc(t.iv ? weekText(t.iv) : CARDIO(ex) ? "cardio" : t.target)}</span>${k.badge ? `<i class="ccall c-${k.c}">${esc(k.badge)}</i>` : ""}</div>${on ? `<div class="cwhy">${esc(k.why)}</div>` : ""}`; })()}
       ${last && on ? `<div class="note">Last time (${new Date(last.date + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" })}): ${last.sets.map(x => (x.bodyweight ? "BW" : x.load_kg) + "×" + x.reps).join(", ")}</div>` : ""}</div>
       <span class="tag ${done.length >= n ? "t-good" : ""}">${done.length}/${n}</span></button>
       ${done.length ? `<div class="chips cwrap">${done.map(x => x.cardio ? `<span class="tag t-muted">${x.minutes} min${x.km ? " · " + x.km + " km" : ""}</span>` : `<span class="tag ${prs.has(doc.date + "|" + ex + "|" + x.set) ? "t-warn" : "t-muted"}">${x.bodyweight ? "BW" : x.load_kg + " kg"} × ${x.reps}${x.rir != null ? " @" + x.rir : ""}${prs.has(doc.date + "|" + ex + "|" + x.set) ? " · PR" : ""}</span>`).join("")}</div>` : ""}
@@ -1020,6 +1042,9 @@ export function onClick(e) {
     case "rpause": if (R.pauseAt) { R.paused += Date.now() - R.pauseAt; R.pauseAt = 0; } else R.pauseAt = Date.now(); saveR(); render(); break;
     case "rskip": { const s2 = runState(); if (s2 && !s2.done) { R.t0 -= s2.left * 1000; saveR(); runTick(); } break; }
     case "rfinish": finishRun(); break;
+    case "ivgo": { const t = targetsFor(doc.session).find(r => r.exercise === ex); if (!t || !t.iv) break; R = { t0: 0, w: t.iv.wk, s: 1, paused: 0, pauseAt: 0, iv: clone(t.iv), ex }; saveR(); ui.view = "run"; window.scrollTo(0, 0); render(); break; }
+    case "ivman": ui.ivManual = { ...(ui.ivManual || {}), [ex]: 1 }; render(); break;
+    case "ivback": R = { t0: 0, w: 0, s: 0, paused: 0, pauseAt: 0 }; saveR(); ui.view = "today"; render(); break;
     case "ex": if (ui.ex === ex) { ui.ex = null; ui.exClosed = true; } else { ui.exClosed = false; openEx(ex, doc); } render(); break;
     case "reps": ui.reps = b.dataset.v; ui.repsOther = false; render(); break;
     case "reps-other": ui.repsOther = true; ui.reps = ""; render(); break;

@@ -286,3 +286,18 @@ html.cx body{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24p
 .lgs u{width:10px}
 .lgs.skip{color:var(--text-3);font-size:13px}
 .wheels.w2{grid-template-columns:1fr 1fr!important}.ccall.c-cardio{color:var(--data)}
+
+/* Interval plans */
+.ivnow{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:var(--pane-2);margin:6px 0 12px}
+.ivnow b{font:600 18px/1.2 var(--head,inherit);color:var(--text)}.ivnow span{font-size:12.5px;color:var(--text-2)}
+.ivhead{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.ivhead label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-2)}
+.ivt{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.ivr{display:grid;grid-template-columns:34px 1fr 1fr 1fr 30px;gap:6px;align-items:center}
+.ivr span:first-child{font:600 12px var(--mono,monospace);color:var(--text-2);text-align:center}
+.ivr input{width:100%;box-sizing:border-box;padding:6px 8px;text-align:center}
+.ivr.ivh span{font:600 10.5px var(--mono,monospace);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);text-align:center}
+.ivr.cur span:first-child{color:var(--tint)}.ivr.cur input{border-color:var(--tint)!important}
+.exr:has(.ivhead){display:flex!important;flex-direction:column;align-items:stretch;gap:8px}
+.exr:has(.ivhead) .exn{width:auto}
+.exr:has(.ivhead) .exa{align-self:flex-end;order:-1;margin-bottom:-38px}

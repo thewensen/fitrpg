@@ -826,10 +826,10 @@ function logger(ex, n, doc) {
   return `<div class="logger">
     <div class="lbl">Set ${n}</div>
     <div class="wheels">
-      <label class="wcol"><select class="nwheel" data-tr-in="wreps" aria-label="Reps">${Array.from({ length: 40 }, (_, k) => k + 1).map(v => `<option value="${v}" ${v === r ? "selected" : ""}>${v}</option>`).join("")}</select><span class="wl">reps</span></label>
-      ${bw ? `<div class="wcol"><div class="nwheel static">BW</div><span class="wl">bodyweight</span></div>` : (() => { const st = /cable|smith/i.test(ex) ? 5 : 2.5, max = Math.max(150, Math.ceil((ui.load + 100) / st) * st), vals = []; for (let v = 0; v <= max + 1e-9; v += st) vals.push(+v.toFixed(1)); if (!vals.includes(ui.load)) vals.push(ui.load), vals.sort((a, b) => a - b);
-        return `<label class="wcol"><select class="nwheel" data-tr-in="wload" aria-label="Weight in kg">${vals.map(v => `<option value="${v}" ${v === ui.load ? "selected" : ""}>${v}</option>`).join("")}</select><span class="wl">kg</span></label>`; })()}
-      <label class="wcol"><select class="nwheel" data-tr-in="wrir" aria-label="Reps in reserve"><option value="" ${ui.rir == null ? "selected" : ""}>–</option>${[0, 1, 2, 3, 4, 5].map(x => `<option value="${x}" ${ui.rir === x ? "selected" : ""}>${x === 5 ? "5+" : x}</option>`).join("")}</select><span class="wl">RIR</span></label>
+      <div class="wcol"><div class="wheel" data-wheel="reps">${Array.from({ length: 40 }, (_, k) => k + 1).map(v => `<div class="wi ${v === r ? "on" : ""} ${v >= lo && v <= hi ? "inr" : ""}" data-v="${v}">${v}</div>`).join("")}</div><span class="wl">reps</span></div>
+      ${bw ? `<div class="wcol"><div class="wheel static"><div class="wi on">BW</div></div><span class="wl">bodyweight</span></div>` : (() => { const st = /cable|smith/i.test(ex) ? 5 : 2.5, max = Math.max(150, Math.ceil((ui.load + 100) / st) * st), vals = []; for (let v = 0; v <= max + 1e-9; v += st) vals.push(+v.toFixed(1)); if (!vals.includes(ui.load)) { vals.push(ui.load); vals.sort((a, b) => a - b); }
+        return `<div class="wcol"><div class="wheel" data-wheel="load">${vals.map(v => `<div class="wi ${v === ui.load ? "on" : ""}" data-v="${v}">${v}</div>`).join("")}</div><span class="wl">kg</span></div>`; })()}
+      <div class="wcol"><div class="wheel" data-wheel="rir">${[["", "–"], [0, "0"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5+"]].map(([v, l]) => `<div class="wi ${(ui.rir == null ? "" : ui.rir) === v ? "on" : ""}" data-v="${v}">${l}</div>`).join("")}</div><span class="wl">RIR</span></div>
     </div>
     <button class="btn pri wide" id="logbtn" data-tr="log">Log ${esc(ui.reps || "–")} × ${bw ? "BW" : ui.load + " kg"}</button>
     <div class="acts"><button class="btn sm" data-tr="undo" data-ex="${esc(ex)}">Undo</button><button class="btn sm" data-tr="skip" data-ex="${esc(ex)}">Skip</button><button class="btn sm" data-tr="ss" data-ex="${esc(ex)}">${ss ? "Unlink superset" : "Superset"}</button><button class="btn sm" data-tr="rest" data-ex="${esc(ex)}">Rest ${fmt(REST(ex))}</button></div>
@@ -944,8 +944,8 @@ function initWheels() {
     let t = null;
     w.addEventListener("scroll", () => { clearTimeout(t); const i = Math.max(0, Math.min(items.length - 1, Math.round(w.scrollTop / h)));
       items.forEach((x, j) => x.classList.toggle("on", j === i)); const v = items[i].dataset.v;
-      if (k === "reps") ui.reps = v; else ui.load = +v;
-      const lb = document.getElementById("logbtn"); if (lb) lb.textContent = `Log ${ui.reps || "–"} × ${k === "load" || !BW(ui.ex) ? ui.load + " kg" : "BW"}`;
+      if (k === "reps") ui.reps = v; else if (k === "rir") ui.rir = v === "" ? null : +v; else ui.load = +v;
+      const lb = document.getElementById("logbtn"); if (lb) lb.textContent = `Log ${ui.reps || "–"} × ${BW(ui.ex) ? "BW" : ui.load + " kg"}`;
       t = setTimeout(() => { try { navigator.vibrate?.(5); } catch { } }, 90); }, { passive: true });
     w.addEventListener("click", e => { const it = e.target.closest(".wi"); if (it) w.scrollTo({ top: items.indexOf(it) * h, behavior: "smooth" }); });
   }
@@ -957,6 +957,7 @@ export function render() {
   el.innerHTML = (D.err ? `<div class="banner"><b>Not live</b><div class="small">${esc(D.err)}</div></div>` : "") + (ui.view === "quests" ? vQuests() : ui.view === "progress" ? vProgress() : ui.view === "coach" ? vCoach() : ui.view === "run" ? vRun() : vToday());
   const f = el.querySelector(".pickq"); if (f && ui.picker?.focus) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
   const ri = el.querySelector(".repsin"); if (ri && ui.repsOther) { ri.focus(); }
+  initWheels();
   if (ui.view === "coach") { const key = CO.msgs.length + "|" + (CO.msgs[CO.msgs.length - 1]?.t || "").length; if (ui._coachKey !== key || !ui._inCoach) { ui._coachKey = key; const go = () => { window.scrollTo(0, document.documentElement.scrollHeight); const m = el.querySelector(".msgs"); if (m) m.scrollTop = m.scrollHeight; }; requestAnimationFrame(go); setTimeout(go, 120); setTimeout(go, 400); } ui._inCoach = true; } else ui._inCoach = false;
 }
 

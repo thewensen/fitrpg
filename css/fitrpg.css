@@ -259,3 +259,9 @@ details.dormant[open]>summary{margin-bottom:10px}
 .nwheel:focus{border-color:var(--tint)!important;outline:none}
 div.nwheel.static{display:grid;place-items:center;font-size:22px;color:var(--text-2)}
 .recap h2 .rhr{margin-left:auto}.recap h2>span:first-child{flex:1}
+/* Custom wheels, compact (overrides the native-select styles above) */
+.wheels{grid-template-columns:repeat(3,1fr)!important;gap:8px!important}
+.wheel{height:96px!important;padding:32px 0!important;border-radius:12px!important}
+.wcol::before{display:block!important;top:32px!important;height:32px!important;left:6px!important;right:6px!important;border-radius:8px!important}
+.wi{height:32px!important;font-size:16px!important}
+.wi.on{font-size:20px!important}

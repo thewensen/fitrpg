@@ -615,6 +615,8 @@ function planAhead(days) {
     d.setDate(d.getDate() + 1); }
   return out;
 }
+// Short calendar label for any workout name: known short code, else initials ("Run A" → "RA", "Push" → "PU")
+const abbr = n => SHORT[n] || (String(n || "").trim().split(/\s+/).length > 1 ? String(n).trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2) : String(n || "•").slice(0, 2)).toUpperCase();
 function calView() {
   const base = new Date(today() + "T00:00:00"), m = new Date(base.getFullYear(), base.getMonth() + P2.cm, 1), y = m.getFullYear(), mo = m.getMonth(), first = (m.getDay() + 6) % 7, dim = new Date(y, mo + 1, 0).getDate();
   const { prs } = prsFor(), prDays = new Set([...prs].map(k => k.slice(0, 10))), plan = planAhead(70), done = {};
@@ -623,7 +625,7 @@ function calView() {
   let cells = ""; for (let i = 0; i < first; i++) cells += `<div class="cd empty"></div>`;
   for (let dd = 1; dd <= dim; dd++) {
     const ds = `${y}-${String(mo + 1).padStart(2, "0")}-${String(dd).padStart(2, "0")}`, Dn = done[ds] || [], Pl = ds >= today() ? (plan[ds] || []) : [];
-    const ev = Dn.map(e => `<span class="ev ${e.t}">${e.t === "run" ? "R" : SHORT[e.s] || "•"}</span>`).join("") + Pl.filter(p => !Dn.some(e => e.t === p.t)).map(e => `<span class="ev ${e.t} plan">${e.t === "run" ? "R" : SHORT[e.s]}</span>`).join("");
+    const ev = Dn.map(e => `<span class="ev ${e.t}">${e.t === "run" ? "R" : abbr(e.s)}</span>`).join("") + Pl.filter(p => !Dn.some(e => e.t === p.t)).map(e => `<span class="ev ${e.t} plan">${e.t === "run" ? "R" : abbr(e.s)}</span>`).join("");
     cells += `<button class="cd${ds === today() ? " today" : ""}${ds >= DELOAD[0] && ds <= DELOAD[1] ? " deload" : ""}${P2.cday === ds ? " picked" : ""}" data-tr="cday" data-k="${ds}"><span class="dn">${dd}${prDays.has(ds) ? `<i class="prdot"></i>` : ""}</span><span class="evs">${ev}</span></button>`;
   }
   const sel = P2.cday || today(), SD = done[sel] || [], SP = sel >= today() ? (plan[sel] || []) : [];

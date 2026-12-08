@@ -353,3 +353,10 @@ html[data-skin] #v-program .card.wcard:not(.op) .whead{padding-bottom:2px!import
 html[data-skin] #v-program .card.wcard .wpeek{padding:0 16px 12px!important;margin:0!important}
 html[data-skin] #v-program .card.wcard.op .whead{padding-bottom:10px!important}
 html[data-skin] #v-program .card.wcard .whead b{font-size:17px}
+/* Calendar: small, tidy event chips (done = filled, planned = dashed outline) */
+html[data-skin] .cal .cd{min-height:58px!important;height:auto!important;padding:6px 2px!important;display:flex!important;flex-direction:column;align-items:center;gap:4px;overflow:hidden}
+html[data-skin] .cal .cd .evs{display:flex!important;flex-wrap:wrap;justify-content:center;gap:2px;max-width:100%}
+html[data-skin] .cal .ev,html[data-skin] .legend2 .ev{all:unset;box-sizing:border-box;display:inline-grid;place-items:center;min-width:20px;height:16px;padding:0 3px;border-radius:5px;font:700 9.5px/1 var(--mono,monospace);letter-spacing:.02em;background:var(--tint);color:var(--on-tint,#000)}
+html[data-skin] .cal .ev.run,html[data-skin] .legend2 .ev.run{background:var(--data);color:#0a0b0d}
+html[data-skin] .cal .ev.plan,html[data-skin] .legend2 .ev.plan{background:transparent!important;color:var(--text-2)!important;border:1px dashed var(--text-3)}
+html[data-skin] .cal .cd .dn{font-size:14px}

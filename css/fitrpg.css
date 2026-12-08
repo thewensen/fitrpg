@@ -273,3 +273,6 @@ div.nwheel.static{display:grid;place-items:center;font-size:22px;color:var(--tex
 html,body{overflow-x:hidden!important;overscroll-behavior-x:none}
 @supports (overflow:clip){html,body{overflow-x:clip!important}}
 #v-train,.logger,.card{max-width:100%;min-width:0}
+/* Let Safari tint its toolbars with the theme: solid background colour on html and body */
+html,body{background-color:var(--bg)!important}
+html.cx body{background:var(--bg)!important}

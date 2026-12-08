@@ -4,6 +4,7 @@
 import { db } from "./store.js";
 import { esc, toast } from "./core.js";
 import { EXLIB } from "./exlib.js";
+import { infoBtn, create as createEx } from "./exinfo.js";
 import { PLANS, build } from "./plans.js?v=5";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -53,7 +54,7 @@ function render() {
       <button class="tplhead" data-p="open" data-n="${esc(n)}"><b>${esc(n)}</b><span>${rs.length} exercises${r.rot.includes(n) ? "" : " · not in routine"}</span><i>${op ? "▾" : "▸"}</i></button>
       ${op ? `<div class="tplbody">
         ${rs.map((x, i) => { const t = parse(x.target); return `<div class="exr">
-          <div class="exn"><b>${esc(x.exercise)}</b><span>${x.note ? "Last result: " + esc(x.note) : "No sessions yet"}</span></div>
+          <div class="exn"><b>${esc(x.exercise)} ${infoBtn(x.exercise)}</b><span>${x.note ? "Last result: " + esc(x.note) : "No sessions yet"}</span></div>
           <div class="exf">
             <label>Sets<input type="number" min="1" max="10" inputmode="numeric" value="${t.sets}" data-pi="sets" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
             <label>Reps<input type="text" inputmode="numeric" value="${t.lo}${t.hi !== t.lo ? "–" + t.hi : ""}" data-pi="reps" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
@@ -130,6 +131,7 @@ export function onSubmit(e) {
     const n = f.dataset.n, x = f.x.value.trim().slice(0, 60); if (!x) return true;
     if (row(n, x)) { toast("Already in this template"); return true; }
     const lib = EXLIB.find(z => z[0].toLowerCase() === x.toLowerCase()), bw = lib && lib[2] === "Bodyweight";
+    if (!lib) { createEx(x, c => { P.rows.push({ session: n, exercise: c[0], order: rowsOf(n).length + 1, target: "3 × 8–12", load: c[2] === "Bodyweight" ? "BW" : "", note: "", next: false, due: "" }); touch(); }); return true; }
     P.rows.push({ session: n, exercise: lib ? lib[0] : x, order: rowsOf(n).length + 1, target: "3 × 8–12", load: bw ? "BW" : "", note: "", next: false, due: "" });
     touch(); return true;
   }

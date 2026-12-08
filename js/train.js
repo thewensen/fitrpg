@@ -2,6 +2,7 @@
 // Same database as Iron Ledger: sessions/<date>_<Session>, runs/<id>, program/targets. Logic ported 1:1.
 import { esc, toast, getDb, hasMcp } from "./core.js";
 import { EXLIB } from "./exlib.js";
+import { infoBtn } from "./exinfo.js";
 
 const MESO_START = new Date("2026-10-26T00:00:00");
 // Routine: editable in the Program tab (program/routine). These are the defaults until one is saved.
@@ -740,7 +741,7 @@ function vToday() {
     const t = tg.find(r => r.exercise === ex) || { load: "", target: "Extra", note: "" }, done = doneOf(ex), on = ui.ex === ex, n = nOf(tg, ex);
     if (finished(ex) && !on) { h += `<button class="card exdone" data-tr="ex" data-ex="${esc(ex)}"><span class="tick ok" aria-hidden="true">✓</span><b>${esc(ex)}</b><span>${skipOf(ex) ? "Skipped" : done.map(x => (x.bodyweight ? "BW" : x.load_kg) + "×" + x.reps).join(" · ")}</span></button>`; continue; }
     const last = lastSetsFor(ex, doc.date);
-    h += `<div class="card ${on ? "exon" : ""}"><button class="exhead" data-tr="ex" data-ex="${esc(ex)}" aria-expanded="${on}"><div class="l"><h3>${esc(ex)}</h3>
+    h += `<div class="card ${on ? "exon" : ""}"><button class="exhead" data-tr="ex" data-ex="${esc(ex)}" aria-expanded="${on}"><div class="l"><h3>${esc(ex)} ${infoBtn(ex)}</h3>
       ${SS[ex] ? `<div class="note" style="color:var(--tint)">Superset with ${esc(SS[ex])}</div>` : ""}<div class="note">${esc([t.load, t.target, t.note].filter(Boolean).join(" · "))}</div>
       ${last && on ? `<div class="note">Last time (${new Date(last.date + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" })}): ${last.sets.map(x => (x.bodyweight ? "BW" : x.load_kg) + "×" + x.reps).join(", ")}</div>` : ""}</div>
       <span class="tag ${done.length >= n ? "t-good" : ""}">${done.length}/${n}</span></button>

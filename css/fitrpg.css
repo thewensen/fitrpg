@@ -184,3 +184,14 @@ html[data-skin] .xpstrip .lvl{display:inline-flex!important;align-items:center!i
   #v-settings .tprof{grid-template-columns:repeat(5,1fr)}
   #v-settings .tcols{max-width:520px}
 }
+
+/* Exercise info */
+.xib{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:6px;border-radius:50%;border:1.5px solid var(--text-3);color:var(--text-2);font:italic 700 11px/1 Georgia,serif;vertical-align:2px;cursor:pointer;flex:none}
+.xib:hover{border-color:var(--tint);color:var(--tint)}
+.exinfo{position:fixed;inset:0;z-index:9000;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.5)}
+.exinfo .pane{width:min(520px,100%);max-height:85vh;overflow:auto;box-sizing:border-box;padding:20px 20px calc(20px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;background:var(--sheet,var(--pane))!important;color:var(--text)}
+@media (min-width:700px){.exinfo{align-items:center}.exinfo .pane{border-radius:20px}}
+.xih{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.xih h3{margin:4px 0 0;font-size:22px}
+.xic{margin:0 0 16px;padding-left:20px;line-height:1.5;color:var(--text)}.xic li{margin:4px 0}
+.exinfo select{width:100%;box-sizing:border-box;margin-top:4px}
+.exinfo .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.exinfo a.btn{text-decoration:none}

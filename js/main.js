@@ -63,7 +63,8 @@ async function enter(user) {
   document.body.classList.add("hasdock");
   await store.start(user.id);
   try { const t = await store.db.doc("settings/theme").get(); if (t.exists && t.data().p) theme.apply(t.data()); } catch { }
-  window.__ilUid = me.id; train = await import("./train.js?v=19");
+  window.__ilUid = me.id; try { await (await import("./exinfo.js")).loadCustom(); } catch { }
+  train = await import("./train.js?v=20");
   await train.mount($("#v-train"));
   if (store.count("program") === 0) return onboarding();
   afterSetup();
@@ -142,3 +143,6 @@ new MutationObserver(() => { if (train) dock(); }).observe(main, { childList: tr
 (() => { let last = 0; addEventListener("scroll", () => { const y = scrollY; document.body.classList.toggle("scrolled", y > 4); if (Math.abs(y - last) > 6) { document.body.classList.toggle("dockmin", y > last && y > 120); last = y; } }, { passive: true }); })();
 
 boot();
+
+// Offline support: cache the app so it opens and logs sets with no signal; sets sync when back online
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { }));

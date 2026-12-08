@@ -40,6 +40,9 @@ function render() {
   const r = routine(), names = templates(), next = (P.rows.find(x => x.next) || {}).session || r.rot[0];
   P.el.innerHTML = `<header class="top"><div><h1>Program</h1><div class="sub">${r.rot.length} workouts in rotation · next: ${esc(next || "—")}</div></div></header>
   ${P.pick ? picker(false) : ""}
+  ${(() => { const until = r.deloadUntil, on = until && until >= new Date().toISOString().slice(0, 10); return `<div class="card"><h2><span>Deload week</span>${on ? '<span class="cnt">On</span>' : ""}</h2>
+    <div class="note small">A lighter week every 4–8 weeks helps you recover and keep progressing: same weights, 2 sets per exercise, stop about 3 reps short. Weight increases pause until it ends.</div>
+    <div class="acts">${on ? `<span class="note">On until ${new Date(until + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</span><button class="btn" data-p="deloff">End deload</button>` : `<button class="btn" data-p="deload">Start a deload week</button>`}</div></div>`; })()}
   <div class="card"><h2><span>Weekly routine</span><span class="cnt">${r.rot.length}</span></h2>
     <div class="note small">The order you train them in, and the usual day. After you finish one, the next in the list comes up.</div>
     ${r.rot.map((n, i) => `<div class="prow2"><span class="pnum">${i + 1}</span><b>${esc(n)}</b>
@@ -87,6 +90,11 @@ export function onClick(e) {
   const k = b.dataset.p, n = b.dataset.n, i = +b.dataset.i;
   if (k === "open") { P.open = P.open === n ? null : n; render(); return true; }
   if (k === "save") { save(); return true; }
+  if (k === "deload" || k === "deloff") {
+    const rt = clone(routine()), d = new Date(); d.setDate(d.getDate() + 6);
+    rt.deloadUntil = k === "deload" ? d.toISOString().slice(0, 10) : null; P.routine = rt;
+    db.doc("program/routine").set({ ...rt, updated: new Date().toISOString() }).then(() => toast(k === "deload" ? "Deload week started" : "Deload ended")).catch(() => toast("Couldn't save")); render(); return true;
+  }
   if (k === "pickopen") { P.pick = true; render(); P.el.scrollIntoView(); scrollTo(0, 0); return true; }
   if (k === "pickx") { P.pick = false; render(); return true; }
   if (k === "plan") {
@@ -144,7 +152,7 @@ async function save() {
   if (!P.rows.some(r => r.next) && rt.rot[0]) P.rows.forEach(r => r.next = r.session === rt.rot[0]);
   try {
     await db.doc("program/targets").set({ rows: P.rows, updated: new Date().toISOString() });
-    await db.doc("program/routine").set({ rot: rt.rot, days: rt.days, updated: new Date().toISOString() });
+    await db.doc("program/routine").set({ rot: rt.rot, days: rt.days, deloadUntil: rt.deloadUntil || null, updated: new Date().toISOString() });
     P.dirty = false; render(); toast(empty.length ? `Saved. Add exercises to: ${empty.join(", ")}` : "Program saved");
   } catch { toast("Couldn't save the program"); }
 }

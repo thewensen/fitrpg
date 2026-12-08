@@ -8,7 +8,8 @@ const MESO_START = new Date("2026-10-26T00:00:00");
 // Routine: editable in the Program tab (program/routine). These are the defaults until one is saved.
 const ROT = ["Upper A", "Lower B", "Upper B", "Lower A"];
 const DAYS = { "Upper A": 1, "Lower B": 2, "Upper B": 4, "Lower A": 5 };
-function applyRoutine(r) { if (!r || !Array.isArray(r.rot) || !r.rot.length) return; ROT.length = 0; ROT.push(...r.rot); for (const k of Object.keys(DAYS)) delete DAYS[k]; Object.assign(DAYS, r.days || {}); }
+let DELOAD_UNTIL = null;
+function applyRoutine(r) { DELOAD_UNTIL = r && r.deloadUntil || null; if (!r || !Array.isArray(r.rot) || !r.rot.length) return; ROT.length = 0; ROT.push(...r.rot); for (const k of Object.keys(DAYS)) delete DAYS[k]; Object.assign(DAYS, r.days || {}); }
 const RUN_DAYS = [3, 6];
 const PLAN = { 1: [8, 60, 120], 2: [6, 120, 120], 3: [5, 180, 120], 4: [4, 240, 120], 5: [3, 360, 120], 6: [3, 360, 120], 7: [2, 600, 120], 8: [1, 1200, 0] };
 const MUSCLE = { "Barbell squat": "Quads", "Romanian deadlift": "Hamstrings", "Smith standing calf raise": "Calves", "Cable crunch": "Abs", "Overhead cable triceps extension": "Triceps", "Bayesian cable curl": "Biceps", "Barbell bench press": "Chest", "Incline barbell bench press": "Chest", "Pull-ups": "Back", "Overhead press": "Shoulders", "Single-arm cable row": "Back", "Seated cable row": "Back", "Cable lateral raise": "Side delts", "Cable reverse fly": "Rear delts", "Cable crossover fly": "Chest", "Conventional deadlift": "Hamstrings" };
@@ -17,7 +18,16 @@ const LIFTS0 = ["Barbell squat", "Barbell bench press", "Incline barbell bench p
 function setLifts() { LIFTS.length = 0; if (!PROF) return LIFTS.push(...LIFTS0); const rows = (D.targets && D.targets.rows) || []; LIFTS.push(...[...new Set(rows.sort((a, b) => (a.order || 0) - (b.order || 0)).map(r => r.exercise))].filter(e => COMPOUND(e)).slice(0, 6)); }
 const LIBM = {}, LIBB = {}; EXLIB.forEach(x => { LIBM[x[0]] = x[1]; if (x[2] === "Bodyweight") LIBB[x[0]] = 1; });
 const MYGYM = ["Barbell", "Cable", "Bodyweight", "Machine", "Dumbbell", "EZ bar", "Other"];
-const REST = ex => /squat|bench/i.test(ex) ? 180 : /overhead press|pull-up/i.test(ex) ? 150 : /romanian|row|deadlift/i.test(ex) ? 120 : 90;
+let RESTL = {}; try { RESTL = JSON.parse(localStorage.getItem("il-rest") || "{}"); } catch { }
+// Rest: what you've set yourself for this exercise, else by lift type and goal
+const REST = ex => {
+  if (RESTL[ex]) return RESTL[ex];
+  if (!PROF) return /squat|bench/i.test(ex) ? 180 : /overhead press|pull-up/i.test(ex) ? 150 : /romanian|row|deadlift/i.test(ex) ? 120 : 90;
+  const g = PROF.goal, big = /squat|deadlift|bench|hip thrust|leg press/i.test(ex) && COMPOUND(ex), comp = COMPOUND(ex);
+  let s = big ? 150 : comp ? 120 : BW(ex) ? 60 : 75;
+  if (g === "strength") s += comp ? 45 : 0; if (g === "fat") s = Math.round(s * .6 / 15) * 15; if (g === "preg") s = Math.max(90, s);
+  return s;
+};
 const STEP = () => 5;
 Object.assign(MUSCLE, { "Dips": "Chest", "Chin-ups": "Back", "Hanging knee raise": "Abs", "Standing Smith overhead press": "Shoulders", "Smith squat": "Quads", "Cable pull-through": "Glutes", "Cable standing leg curl": "Hamstrings", "Cable rope hammer curl": "Biceps", "Cable rope pushdown": "Triceps", "Cable hip abduction": "Glutes", "Low-to-high cable fly": "Chest" });
 const BW = ex => /pull-up|chin-up|^dips$|knee raise/i.test(ex) || !!LIBB[ex];
@@ -79,7 +89,7 @@ async function subscribe() {
   db.doc("program/targets").onSnapshot(d => { D.targets = d.exists ? clone(d.data()) : { rows: [] }; setLifts(); got.t = 1; done(); }, () => { got.t = 1; done(); });
 }
 const nextSession = () => ((D.targets?.rows || []).find(r => r.next) || {}).session || ROT[0] || "Upper A";
-const isDeload = (d = today()) => !GEN() && (d >= "2026-11-30" && d <= "2026-12-06") || (d >= "2027-01-11" && d <= "2027-01-17");
+const isDeload = (d = today()) => (DELOAD_UNTIL && d <= DELOAD_UNTIL && d >= iso(new Date(new Date(DELOAD_UNTIL + "T00:00:00").getTime() - 6 * 864e5))) || !GEN() && (d >= "2026-11-30" && d <= "2026-12-06") || (d >= "2027-01-11" && d <= "2027-01-17");
 const targetsFor = s => (D.targets?.rows || []).filter(r => r.session === s).sort((a, b) => a.order - b.order)
   .map(r => isDeload() ? { ...r, target: String(r.target || "").replace(/^\s*\d+\s*×/, "2 ×"), note: "Deload · same load, stop ~3 reps short" } : r);
 const curName = () => ui.override || nextSession();
@@ -348,7 +358,7 @@ async function logSet() {
   setTimeout(() => { const g = xp().total - before; if (g > 0) toast("+" + g + " XP"); }, 300);
   const cnt = e => doc.sets.filter(x => x.exercise === e && !x.skipped).length, pt = (doc.ss || {})[ex];
   if (pt && cnt(pt) < n && cnt(pt) < nOf(tg, pt)) { ui.ex = pt; ui.load = exLoad(pt, doc); toast("Superset → " + pt); render(); return; }
-  startTimer(REST(ex));
+  startTimer(REST(ex), ex);
   if (n >= nOf(tg, ex)) { const t = tg.find(r => r.exercise === ex), nx = tg.find(r => r.order > (t?.order ?? 99) && !doc.sets.some(x => x.exercise === r.exercise)); ui.ex = nx ? nx.exercise : null; if (nx) ui.load = parseLoad(nx.load); }
   render();
 }
@@ -370,6 +380,11 @@ async function finishSession() {
       const top = topOf(r.target), reps = done.map(x => x.reps);
       if (BW(r.exercise)) { r.load = "BW"; r.note = PROF && PROF.goal === "preg" ? "Same again: " + reps.join(" / ") : "Beat " + reps.join(" / "); continue; }
       const max = Math.max(...done.map(x => x.load_kg));
+      if (isDeload(doc.date)) { r.note = "Deload done · back to " + (parseFloat(r.load) || max) + " kg next week"; continue; }
+      // Stall check: no more weight, and no more total reps at that weight, three sessions running → drop 10% and build back up
+      const tot = done.filter(x => x.load_kg === max).reduce((t, x) => t + x.reps, 0), prev = r.last || null;
+      r.miss = prev && max <= prev.l && !(max === prev.l && tot > prev.r) ? (r.miss || 0) + 1 : 0; r.last = { l: max, r: tot };
+      if (r.miss >= 3 && !(PROF && PROF.goal === "preg")) { const dl = Math.max(STEP(), Math.round(max * .9 / 2.5) * 2.5); r.load = dl + sfx(r.load); r.note = `Stalled 3 sessions · reset to ${dl} kg and build back up`; r.miss = 0; r.last = null; continue; }
       if (PROF && PROF.goal === "preg") { r.load = max + sfx(r.load); r.note = "Hold steady at " + max + " kg · keep 2–3 reps in reserve"; }
       else if (top && done.every(x => x.reps >= top)) { r.load = (max + STEP(r.exercise)) + sfx(r.load); r.note = "Up from " + max + " kg"; }
       else { r.load = max + sfx(r.load); r.note = "Beat " + reps.join(" / "); }
@@ -402,15 +417,17 @@ function beep(f, len, at = 0) { try { if (!T.ctx) T.ctx = new (window.AudioConte
 function timerEl() {
   let t = document.getElementById("restTimer");
   if (!t) { t = document.createElement("div"); t.id = "restTimer"; t.className = "rest"; t.setAttribute("role", "timer"); document.body.appendChild(t);
-    t.addEventListener("click", e => { const b = e.target.closest("[data-rt]"); if (!b) return; const a = b.dataset.rt; if (a === "-") T.end -= 15000; else if (a === "+") T.end += 15000; else stopTimer(); tick(); }); }
+    t.addEventListener("click", e => { const b = e.target.closest("[data-rt]"); if (!b) return; const a = b.dataset.rt; if (a === "-") { T.end -= 15000; T.adj -= 15; } else if (a === "+") { T.end += 15000; T.adj += 15; } else stopTimer(); learnRest(); tick(); }); }
   return t;
 }
-async function startTimer(sec) {
-  T.dur = sec; T.end = Date.now() + sec * 1000; T.last = 0; beep(1, .001);
+async function startTimer(sec, ex) {
+  T.ex = ex || null; T.adj = 0; T.dur = sec; T.end = Date.now() + sec * 1000; T.last = 0; beep(1, .001);
   const t = timerEl(); t.innerHTML = `<div class="rest-bar"><i></i></div><button class="rest-btn" data-rt="-" aria-label="Minus 15 seconds">−15</button><b id="restClock">${fmt(sec)}</b><button class="rest-btn" data-rt="+" aria-label="Plus 15 seconds">+15</button><button class="rest-btn x" data-rt="x" aria-label="Stop timer">✕</button>`; t.classList.add("on"); document.body.classList.add("resting");
   clearInterval(T.h); T.h = setInterval(tick, 250); tick();
   try { T.lock = await navigator.wakeLock?.request("screen"); } catch { }
 }
+// Remember the rest you prefer for this exercise once you adjust it
+function learnRest() { if (!T.ex || !T.adj) return; RESTL[T.ex] = Math.max(30, Math.min(300, T.dur + T.adj)); try { localStorage.setItem("il-rest", JSON.stringify(RESTL)); } catch { } }
 function stopTimer() { clearInterval(T.h); T.h = null; document.body.classList.remove("resting"); const t = document.getElementById("restTimer"); t && t.classList.remove("on"); try { T.lock?.release(); } catch { } }
 function tick() {
   const t = document.getElementById("restTimer"); if (!t) return;
@@ -861,7 +878,7 @@ export function onClick(e) {
     case "skip": skipEx(ex); break;
     case "ss": if ((doc.ss || {})[ex]) setSuperset(ex, null); else { ui.ssPick = !ui.ssPick; render(); } break;
     case "sswith": setSuperset(ex, b.dataset.with); break;
-    case "rest": startTimer(REST(ex)); break;
+    case "rest": startTimer(REST(ex), ex); break;
     case "finish": finishSession(); break;
     case "lift": ui.liftDay = today(); ui.forceRun = null; render(); break;
     case "runday": ui.liftDay = null; ui.override = null; ui.forceRun = today(); render(); break;

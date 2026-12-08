@@ -217,3 +217,23 @@ html[data-skin] .xpstrip .lvl{display:inline-flex!important;align-items:center!i
 @media (min-width:900px){.ctoast{bottom:28px}}
 .nexttime h3.nth{margin:4px 0!important;font-size:26px!important;line-height:1.1}
 .ctoast.k-ach{border-color:var(--tint)}.ctoast.k-ach i{background:var(--tint);color:var(--on-tint,#0a0b0d)}
+
+/* Weekly recap, progression trail, dormant lifts */
+.recap h2 .ib{margin-left:8px}
+.rgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 10px}
+.rgrid div{display:flex;flex-direction:column;align-items:flex-start;padding:10px;border-radius:12px;background:var(--pane-2)}
+.rgrid b{font:600 20px/1.1 var(--head,inherit);color:var(--text)}.rgrid span{font-size:11.5px;color:var(--text-2)}
+.rcalls{display:flex;flex-wrap:wrap;gap:12px;font:600 12.5px var(--mono,monospace);margin-bottom:6px}
+.rcalls .c-up,.trail .c-up b{color:var(--tint)}.rcalls .c-same,.trail .c-same b{color:var(--data)}.rcalls .c-down,.trail .c-down b{color:#e0912c}
+[data-skin$="light"] .rcalls .c-down,[data-skin$="light"] .trail .c-down b{color:#9a5a00}
+.trail{display:flex;gap:4px;overflow-x:auto;margin:12px 0 4px;padding-bottom:2px}
+.trail .tr{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:34px;padding:6px 2px;border-radius:10px;background:var(--pane-2)}
+.trail .tr b{font-size:14px;line-height:1}.trail .tr i{font-style:normal;font:500 9.5px var(--mono,monospace);color:var(--text-3)}
+.trail .c-new b{color:var(--text-2)}
+details.dormant{margin:14px 0}
+details.dormant>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:12px 14px;border-radius:14px;border:1px dashed var(--edge);color:var(--text);font-weight:600}
+details.dormant>summary::-webkit-details-marker{display:none}
+details.dormant>summary span{font-weight:400;font-size:12.5px;color:var(--text-2)}
+details.dormant>summary::after{content:"▸";color:var(--text-2)}details.dormant[open]>summary::after{content:"▾"}
+details.dormant[open]>summary{margin-bottom:10px}
+.rgrid b{white-space:nowrap;font-size:18px}.recap h2{align-items:center}.recap h2 .cnt{margin-left:auto}.recap h2 .ib{order:3}

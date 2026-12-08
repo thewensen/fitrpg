@@ -64,7 +64,7 @@ async function enter(user) {
   await store.start(user.id);
   try { const t = await store.db.doc("settings/theme").get(); if (t.exists && t.data().p) theme.apply(t.data()); } catch { }
   window.__ilUid = me.id; try { await (await import("./exinfo.js")).loadCustom(); } catch { }
-  train = await import("./train.js?v=24");
+  train = await import("./train.js?v=26");
   await train.mount($("#v-train"));
   if (store.count("program") === 0) return onboarding();
   afterSetup();

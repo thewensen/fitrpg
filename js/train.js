@@ -523,6 +523,40 @@ function spark(s) {
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--tint)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 function bestSetOn(ex, date) { return allSets().filter(x => x.exercise === ex && x.date === date).sort((a, b) => b.load_kg - a.load_kg || b.reps - a.reps)[0] || null; }
+// The coach's trail for one exercise: per session, ▲ heavier, = same weight (+/- reps), ▼ lighter
+function callTrail(ex) {
+  const by = {}; for (const x of allSets()) if (x.exercise === ex && !x.skipped) (by[x.date] = by[x.date] || []).push(x);
+  const ds = Object.keys(by).sort(), out = []; let prev = null;
+  for (const d of ds) { const xs = by[d], top = Math.max(...xs.map(x => x.load_kg || 0)), reps = xs.filter(x => (x.load_kg || 0) === top).reduce((t, x) => t + x.reps, 0);
+    let c = "new", txt = "first";
+    if (prev) { if (top > prev.top) { c = "up"; txt = "+" + +(top - prev.top).toFixed(1) + " kg"; } else if (top < prev.top) { c = "down"; txt = "−" + +(prev.top - top).toFixed(1) + " kg"; } else { c = "same"; const dr = reps - prev.reps; txt = (dr > 0 ? "+" : dr < 0 ? "−" : "±") + Math.abs(dr) + " reps"; } }
+    out.push({ date: d, c, txt, top, reps }); prev = { top, reps }; }
+  return out;
+}
+function trailHTML(ex) { const t = callTrail(ex).slice(-12); if (t.length < 2) return ""; const sym = { up: "▲", same: "=", down: "▼", new: "•" };
+  return `<div class="trail" aria-label="Progression trail">${t.map(x => `<span class="tr c-${x.c}" title="${x.date}: ${x.top} kg · ${x.txt}"><b>${sym[x.c]}</b><i>${x.date.slice(8)}/${x.date.slice(5, 7)}</i></span>`).join("")}</div>
+  <div class="note small">${(() => { const u = t.filter(x => x.c === "up").length, sm = t.filter(x => x.c === "same").length, d = t.filter(x => x.c === "down").length; return `Last ${t.length} sessions: ${u} ▲ heavier · ${sm} = same weight · ${d} ▼ lighter`; })()}</div>`; }
+// Last week's recap
+function recapData() {
+  const m = new Date(mondayOf(today()) + "T00:00:00"); m.setDate(m.getDate() - 7); const wk = iso(m), end = new Date(m); end.setDate(end.getDate() + 7); const we = iso(end);
+  const ss = D.sessions.filter(x => x.date >= wk && x.date < we && (x.sets || []).some(z => !z.skipped)); if (!ss.length) return null;
+  const sets = ss.flatMap(x => (x.sets || []).filter(z => !z.skipped).map(z => ({ ...z, date: x.date })));
+  const vol = Math.round(sets.reduce((t, z) => t + (z.load_kg || 0) * (z.reps || 0), 0));
+  const { prs } = prsFor(), pr = [...prs].filter(k => k.slice(0, 10) >= wk && k.slice(0, 10) < we).length;
+  let up = 0, same = 0, down = 0; for (const ex of new Set(sets.map(z => z.exercise))) for (const t of callTrail(ex)) if (t.date >= wk && t.date < we) { if (t.c === "up") up++; else if (t.c === "same") same++; else if (t.c === "down") down++; }
+  const q = quests(weekStats(wk)), qd = q.filter(([, , a, b]) => a >= b).length;
+  const mus = {}; for (const z of sets) if (z.muscle) mus[z.muscle] = (mus[z.muscle] || 0) + 1; const ms = Object.entries(mus).sort((a, b) => b[1] - a[1]);
+  return { wk, n: new Set(ss.map(x => x.session)).size, of: ROT.length, sets: sets.length, vol, pr, up, same, down, qd, qn: q.length, top: ms[0], low: ms.length > 2 ? ms[ms.length - 1] : null };
+}
+function recapCard(closable) {
+  const r = recapData(); if (!r) return "";
+  if (closable) { try { if (localStorage.getItem("il-recap-" + (window.__ilUid || "")) === r.wk) return ""; } catch { } }
+  const d = new Date(r.wk + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+  return `<div class="card recap"><h2><span>Last week</span><span class="cnt">from ${d}</span>${closable ? `<button class="ib" data-tr="recapx" data-k="${r.wk}" aria-label="Dismiss">✕</button>` : ""}</h2>
+    <div class="rgrid"><div><b>${r.n}/${r.of}</b><span>sessions</span></div><div><b>${r.sets}</b><span>sets</span></div><div><b>${(r.vol / 1000).toFixed(1)}t</b><span>lifted</span></div><div><b>${r.pr}</b><span>PRs</span></div></div>
+    <div class="rcalls"><span class="c-up">▲ ${r.up} heavier</span><span class="c-same">= ${r.same} same weight</span><span class="c-down">▼ ${r.down} lighter</span></div>
+    <div class="note">Quests ${r.qd}/${r.qn}${r.top ? ` · most work: ${esc(r.top[0])} (${r.top[1]} sets)` : ""}${r.low ? ` · least: ${esc(r.low[0])} (${r.low[1]})` : ""}</div></div>`;
+}
 function allLifts() {
   const rows = D.targets?.rows || [], seen = new Set(), out = [];
   for (const [ex, n] of LIFTN) if (rows.some(r => r.exercise === ex) || series(ex).length) { out.push([ex, n, "Main lifts"]); seen.add(ex); }
@@ -607,16 +641,19 @@ function vProgress() {
     <div class="mlist">${order.map(m => `<div><span>${m}</span><b class="${(L[m] || 0) >= target ? "ok" : ""}">${Math.round((L[m] || 0) * 10) / 10}</b></div>`).join("")}</div></div>
     <div class="note">Direct sets count 1; helper muscles get partial credit (bench → triceps ½). Aim for about 10 hard sets per muscle per week.</div>`;
   } else {
-    const lifts = allLifts();
-    body = mesoCard() + lifts.map(([ex, n, grp], ix) => {
-      const hdr = ix === 0 || lifts[ix - 1][2] !== grp ? `<div class="lbl gl">${grp}</div>` : "";
+    const cut = (() => { const d = new Date(today() + "T00:00:00"); d.setDate(d.getDate() - 28); return iso(d); })(), inPlan = new Set((D.targets?.rows || []).map(r => r.exercise));
+    const all = allLifts(), dormant = all.filter(([ex]) => !inPlan.has(ex) && series(ex).slice(-1)[0][0] < cut), lifts = all.filter(l => !dormant.includes(l));
+    const liftCard = ([ex, n, grp], ix, arr) => {
+      const hdr = "";
       const s = series(ex), last = s[s.length - 1][1], d = last - s[0][1], bw = BW(ex), acc = grp === "Accessories", open = P2.lopen[ex];
       let right; if (acc) { const f = bestSetOn(ex, s[0][0]), l = bestSetOn(ex, s[s.length - 1][0]), dl = l.load_kg - f.load_kg, dr = l.reps - f.reps; right = `<b>${l.load_kg} kg × ${l.reps}</b><span class="delta${dl < 0 || (!dl && dr < 0) ? " neg" : ""}">${dl ? (dl > 0 ? "+" : "") + dl + " kg" : (dr >= 0 ? "+" : "") + dr + " reps"}</span>`; }
       else right = `<b>${Math.round(last)}${bw ? " reps" : " kg"}</b><span class="delta${d < 0 ? " neg" : ""}">${d >= 0 ? "+" : ""}${Math.round(d)}</span>`;
       const hist = open ? D.sessions.filter(x => (x.sets || []).some(z => z.exercise === ex && !z.skipped)).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 6) : [];
-      return hdr + `<div class="card lcard2"><button class="lifthead" data-tr="lopen" data-k="${esc(ex)}" aria-expanded="${!!open}"><span class="ln2">${esc(n)}</span>${spark(s)}<span class="lr">${right}</span></button>
-        ${open ? lineChart(s) + hist.map(x => `<div class="hrow"><span>${x.date.slice(5)} · ${esc(x.session)}</span><span>${x.sets.filter(z => z.exercise === ex && !z.skipped).map(z => (z.bodyweight ? "BW" : z.load_kg) + "×" + z.reps).join(", ")}</span></div>`).join("") : ""}</div>`;
-    }).join("")
+      return (arr ? hdr : "") + `<div class="card lcard2"><button class="lifthead" data-tr="lopen" data-k="${esc(ex)}" aria-expanded="${!!open}"><span class="ln2">${esc(n)}</span>${spark(s)}<span class="lr">${right}</span></button>
+        ${open ? lineChart(s) + trailHTML(ex) + hist.map(x => `<div class="hrow"><span>${x.date.slice(5)} · ${esc(x.session)}</span><span>${x.sets.filter(z => z.exercise === ex && !z.skipped).map(z => (z.bodyweight ? "BW" : z.load_kg) + "×" + z.reps).join(", ")}</span></div>`).join("") : ""}</div>`;
+    };
+    body = mesoCard() + lifts.map((l, ix) => { const prevG = ix && lifts[ix - 1][2]; return (ix === 0 || prevG !== l[2] ? `<div class="lbl gl">${l[2]}</div>` : "") + liftCard(l, ix, null); }).join("")
+      + (dormant.length ? `<details class="dormant" ${P2.dorm ? "open" : ""}><summary data-tr="dorm">Not done lately <span>${dormant.length} exercise${dormant.length > 1 ? "s" : ""} · over 4 weeks ago</span></summary>${dormant.map((l, ix) => liftCard(l, ix, null)).join("")}</details>` : "")
       + `<div class="card"><h2><span>Sets per week</span></h2>${(() => { const m = {}; for (const x of allSets()) { const w = weekOf(x.date); m[w] = (m[w] || 0) + 1; } return barChart(m); })()}</div>`
       + (() => { const rs = [...D.runs].sort((a, b) => a.date < b.date ? -1 : 1), tot = rs.reduce((a, r) => a + (+r.dist_km || 0), 0), rm = rs.reduce((a, r) => a + (+r.run_min || 0), 0), ser = rs.map(r => [r.date, +r.run_min || 0]), op = P2.lopen.__run;
         return `<div class="card lcard2"><button class="lifthead" data-tr="lopen" data-k="__run" aria-expanded="${!!op}"><span class="ln2">${rs.length} runs</span>${spark(ser)}<span class="lr"><b>${tot.toFixed(1)} km</b><span class="delta">${rm} min</span></span></button>${op ? lineChart(ser) : ""}</div>`; })()
@@ -808,6 +845,7 @@ function vToday() {
   const totS = exs.reduce((a, e) => a + nOf(tg, e), 0), doneS = exs.reduce((a, e) => a + Math.min(nOf(tg, e), doneOf(e).length), 0), doneE = exs.filter(finished).length;
   const mins = doc.started && !doc.done ? Math.round((Date.now() - new Date(doc.started)) / 60000) : 0, due = tg[0]?.due;
   let h = head(`${isDeload() ? "Deload week · " : ""}Week ${doc.week}${due && !ui.override ? " · due " + new Date(due + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}`);
+  if ([1, 2, 3].includes(new Date().getDay())) h += recapCard(true);
   h += `<div class="card"><div class="sess"><div><div class="lbl">Today's workout</div><select class="sesspick" data-tr-in="pick" aria-label="Workout">${[...new Set([...ROT, ...(D.targets?.rows || []).map(r => r.session)]), "Custom"].map(r => `<option ${r === name ? "selected" : ""}>${r}</option>`).join("")}</select></div>
     <button class="btn ${doc.done ? "" : "pri"}" data-tr="finish" ${doc.done ? "disabled" : ""}>${doc.done ? "Saved" : "Finish"}</button></div>
     <div class="bar"><i style="width:${totS ? Math.round(doneS / totS * 100) : 0}%"></i></div>
@@ -845,7 +883,7 @@ function picker() {
 }
 function vQuests() {
   const w = weekStats(mondayOf(today())), q = quests(w), { best } = prsFor();
-  return head(`${w.prs} PR${w.prs === 1 ? "" : "s"} this week`) + classCard() + `<div class="card"><h2><span>Weekly quests</span><span class="cnt">${q.filter(([, , a, b]) => a >= b).length}/${q.length}</span></h2>
+  return head(`${w.prs} PR${w.prs === 1 ? "" : "s"} this week`) + recapCard(false) + classCard() + `<div class="card"><h2><span>Weekly quests</span><span class="cnt">${q.filter(([, , a, b]) => a >= b).length}/${q.length}</span></h2>
     ${q.map(([n, d, a, b]) => `<div class="row"><div class="l"><b>${esc(n)}</b><span>${esc(d)}</span></div><div class="r ${a >= b ? "ok" : ""}">${a >= b ? "Done" : Math.min(a, b) + "/" + b}</div></div><div class="bar thin"><i style="width:${Math.min(100, Math.round(a / b * 100))}%"></i></div>`).join("")}</div>
     <div class="card"><h2><span>Best estimated 1RM</span></h2>${LIFTS.filter(k => best[k]).map(k => `<div class="row"><div class="l"><b>${esc(k)}</b></div><div class="r">${BW(k) ? Math.round(best[k]) + " reps" : Math.round(best[k]) + " kg"}</div></div>`).join("") || `<div class="note">Log a main lift to see it here.</div>`}</div>` + trophyGrid() + bossCard() + `<p class="note">XP: 10 per set, +5 with RIR, +50 per PR, +100 per full week, +40 per run, +50 per weekly quest, medals +25/50/100.</p>`;
 }
@@ -920,6 +958,8 @@ export function onClick(e) {
     case "cm": P2.cm += +b.dataset.d; render(); break;
     case "cday": P2.cday = b.dataset.k; render(); break;
     case "lopen": P2.lopen[b.dataset.k] = !P2.lopen[b.dataset.k]; render(); break;
+    case "dorm": e && e.preventDefault && e.preventDefault(); P2.dorm = !P2.dorm; render(); break;
+    case "recapx": try { localStorage.setItem("il-recap-" + (window.__ilUid || ""), b.dataset.k); } catch { } render(); break;
     case "ask": ask(b.dataset.k); break;
     case "apply": applyProp(+b.dataset.k); break;
     case "stop": CO.ab?.abort(); break;

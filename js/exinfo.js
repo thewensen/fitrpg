@@ -3,12 +3,13 @@ import { EXLIB } from "./exlib.js";
 import { db } from "./store.js";
 import { esc, toast } from "./core.js";
 
-export const MUSCLES = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes", "Calves", "Abs", "Lower back", "Forearms", "Adductors", "Other"];
-export const EQUIP = ["Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Kettlebell", "Band", "Other"];
+export const MUSCLES = ["Cardio", "Chest", "Back", "Shoulders", "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes", "Calves", "Abs", "Lower back", "Forearms", "Adductors", "Other"];
+export const EQUIP = ["Cardio", "Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Kettlebell", "Band", "Other"];
 let custom = [];
 
 // Coaching cues by movement pattern (first match wins)
 const CUES = [
+  [/interval|burpee|bike|rowing machine|rower|running|^run|treadmill|walk(ing)?$|incline .*walk|cycling|elliptical|stair climber|swim|jump rope|hiking/i, ["Warm up for 5 minutes at an easy pace", "Easy sessions: a pace you could hold a conversation at", "Intervals: hard on the work bursts, easy on the recovery", "Finish with a few minutes easy to cool down"]],
   [/breath|pelvic floor/i, ["Sit or stand tall, one hand on your ribs", "Breathe in through your nose so your ribs widen", "Breathe out and gently lift the pelvic floor, as if stopping the flow of urine", "Relax fully before the next breath"]],
   [/pallof/i, ["Stand side-on to the anchor, feet hip-width", "Hold the handle at your chest, brace your trunk", "Press straight out without letting your body twist", "Hold for a breath, then bring it back slowly"]],
   [/bird dog/i, ["Hands under shoulders, knees under hips", "Reach one arm and the opposite leg long", "Keep your hips level, no twisting", "Return slowly and switch sides"]],
@@ -32,7 +33,6 @@ const CUES = [
   [/carry|farmer|suitcase/i, ["Stand tall with weights at your sides (or one side)", "Shoulders down, trunk braced so you don't lean", "Walk with short, steady steps"]],
   [/cat-cow|thread the needle|circles|stretch|hold/i, ["Move slowly and breathe with each rep", "Go only as far as feels comfortable", "Never bounce into a stretch"]],
   [/crunch|leg raise|ab wheel|rollout|dead bug|heel slide|sit-up/i, ["Keep your lower back controlled; ribs down", "Move slowly, exhaling as you work", "Stop the set when you lose position"]],
-  [/interval|burpee|bike|rower|rowing/i, ["Warm up for a few minutes first", "Go hard on the work interval, easy on the rest", "Keep good form even when tired"]],
 ];
 const cuesFor = n => (CUES.find(([re]) => re.test(n)) || [, ["Move with control through the full range", "Keep your trunk braced", "Stop 1–3 reps before your form breaks"]])[1];
 const GUESS = [[/bench|chest|push-up|fly|crossover|dip/i, "Chest"], [/row|pull-up|chin|pulldown|lat /i, "Back"], [/overhead|shoulder|lateral|raise|face pull|rear delt|pull-apart/i, "Shoulders"], [/curl(?!.*leg)/i, "Biceps"], [/tricep|pushdown|skull|extension(?!.*leg)/i, "Triceps"], [/squat|leg press|lunge|step-up|leg extension|sit-to-stand/i, "Quads"], [/deadlift|rdl|good morning|leg curl|nordic|swing/i, "Hamstrings"], [/hip thrust|glute|bridge|clamshell|abduction|kickback/i, "Glutes"], [/calf/i, "Calves"], [/plank|crunch|pallof|bird dog|dead bug|leg raise|ab /i, "Abs"], [/carry|farmer/i, "Forearms"]];
@@ -41,7 +41,7 @@ const lib = n => EXLIB.find(x => x[0].toLowerCase() === String(n).toLowerCase())
 
 export async function loadCustom() {
   try { const d = await db.doc("settings/exercises").get(); custom = d.exists ? (d.data().list || []) : []; } catch { custom = []; }
-  for (const c of custom) if (!lib(c[0])) EXLIB.push([c[0], c[1], c[2], "C"]);
+  for (const c of custom) if (!lib(c[0])) EXLIB.push([c[0], c[1], c[2], c[2] === "Cardio" || c[1] === "Cardio" ? "C" : "U"]);
 }
 
 function modal(html, onClick) {
@@ -71,7 +71,7 @@ export function create(name, done) {
     if (!e.target.closest("[data-xi=save]")) return;
     const m = document.getElementById("xim").value, q = document.getElementById("xie").value;
     custom = custom.filter(c => c[0].toLowerCase() !== name.toLowerCase()).concat([[name, m, q]]);
-    if (!lib(name)) EXLIB.push([name, m, q, "C"]);
+    if (!lib(name)) EXLIB.push([name, m, q, q === "Cardio" || m === "Cardio" ? "C" : "U"]);
     try { await db.doc("settings/exercises").set({ list: custom, updated: new Date().toISOString() }); } catch { toast("Couldn't save the exercise"); }
     close(); done && done([name, m, q]);
   });

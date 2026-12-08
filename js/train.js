@@ -16,7 +16,9 @@ const MUSCLE = { "Barbell squat": "Quads", "Romanian deadlift": "Hamstrings", "S
 const LIFTS0 = ["Barbell squat", "Barbell bench press", "Incline barbell bench press", "Overhead press", "Romanian deadlift", "Pull-ups"], LIFTS = [...LIFTS0];
 // Main lifts: the owner's fixed list, or the compound lifts in the user's own program
 function setLifts() { LIFTS.length = 0; if (!PROF) return LIFTS.push(...LIFTS0); const rows = (D.targets && D.targets.rows) || []; LIFTS.push(...[...new Set(rows.sort((a, b) => (a.order || 0) - (b.order || 0)).map(r => r.exercise))].filter(e => COMPOUND(e)).slice(0, 6)); }
-const LIBM = {}, LIBB = {}; EXLIB.forEach(x => { LIBM[x[0]] = x[1]; if (x[2] === "Bodyweight") LIBB[x[0]] = 1; });
+const LIBM = {}, LIBB = {}, LIBC = {}; EXLIB.forEach(x => { LIBM[x[0]] = x[1]; if (x[2] === "Bodyweight") LIBB[x[0]] = 1; if (x[3] === "C" || x[2] === "Cardio") LIBC[x[0]] = 1; });
+// Cardio exercises are logged as minutes (+ optional km), not weight x reps
+const CARDIO = ex => !!LIBC[ex] || /^(running|run\b|treadmill|interval run|walking|incline walk|cycling|stationary bike|assault bike|rowing machine|rower|stair climber|elliptical|swimming|jump rope|hiking)/i.test(ex);
 const MYGYM = ["Barbell", "Cable", "Bodyweight", "Machine", "Dumbbell", "EZ bar", "Other"];
 let RESTL = {}; try { RESTL = JSON.parse(localStorage.getItem("il-rest") || "{}"); } catch { }
 // Rest: what you've set yourself for this exercise, else by lift type and goal
@@ -30,16 +32,16 @@ const REST = ex => {
 };
 const STEP = () => 5;
 Object.assign(MUSCLE, { "Dips": "Chest", "Chin-ups": "Back", "Hanging knee raise": "Abs", "Standing Smith overhead press": "Shoulders", "Smith squat": "Quads", "Cable pull-through": "Glutes", "Cable standing leg curl": "Hamstrings", "Cable rope hammer curl": "Biceps", "Cable rope pushdown": "Triceps", "Cable hip abduction": "Glutes", "Low-to-high cable fly": "Chest" });
-const BW = ex => /pull-up|chin-up|^dips$|knee raise/i.test(ex) || !!LIBB[ex];
+const BW = ex => !CARDIO(ex) && (/pull-up|chin-up|^dips$|knee raise/i.test(ex) || !!LIBB[ex]);
 const COMPOUND = ex => /squat|bench|press|pull-up|romanian|deadlift|row/i.test(ex) && !/triceps/i.test(ex);
-const muscleOf = ex => MUSCLE[ex] || LIBM[ex] || "Other";
+const muscleOf = ex => CARDIO(ex) ? "Cardio" : MUSCLE[ex] || LIBM[ex] || "Other";
 const e1 = s => s.bodyweight ? s.reps : s.load_kg * (1 + s.reps / 30);
 const iso = d => { const z = new Date(d); z.setMinutes(z.getMinutes() - z.getTimezoneOffset()); return z.toISOString().slice(0, 10); };
 const today = () => iso(new Date());
 // Profile from onboarding. Users with one get a plan built from their own answers; the original owner (no profile) keeps his 26-week program setup.
 let PROF = null;
 const GEN = () => !!PROF;
-const RUNNER = () => !GEN() || PROF.goal === "hybrid" || D.runs.length > 0;
+const RUNNER = () => !GEN() || D.runs.length > 0; // new users do cardio as exercises in their program
 const startDate = () => { const f = D.sessions.map(x => x.date).sort()[0]; return new Date((f || (PROF && PROF.updated || "").slice(0, 10) || today()) + "T00:00:00"); };
 const mondayStart = d => { const z = new Date(d); z.setDate(z.getDate() - ((z.getDay() + 6) % 7)); return z; };
 const weekOf = ds => Math.floor((new Date(ds + "T00:00:00") - (GEN() ? mondayStart(startDate()) : MESO_START)) / 864e5 / 7) + 1;
@@ -67,6 +69,7 @@ const GENWU = {
 };
 // The coach's call for an exercise: go up, same weight + beat reps, reset lighter, hold, or first time
 function callOf(t, ex) {
+  if (CARDIO(ex)) { const m = String(t.note || "").match(/^Last: (.+)$/); return { c: "cardio", badge: "♥ cardio", why: m ? `Last time: ${m[1]}. Go a little longer or a little faster.` : "Steady pace you could hold a conversation at, unless it is an interval session." }; }
   const note = String(t.note || ""), load = parseFloat(t.load) || 0, last = lastSetsFor(ex, today());
   let c = t.call || (isDeload() ? "deload" : /^Up from/.test(note) ? "up" : /^Stalled/.test(note) ? "down" : /^Hold steady|^Same again/.test(note) ? "hold" : /^Beat/.test(note) ? "same" : last ? "same" : "new");
   const prev = parseFloat((note.match(/Up from ([\d.]+)/) || [])[1]) || 0, reps = (note.match(/Beat (.+)$/) || note.match(/Same again: (.+)$/) || [])[1], top = topOf(t.target);
@@ -117,7 +120,7 @@ const nOf = (tg, ex) => isDeload() && !tg.some(r => r.exercise === ex) ? 2 : nOf
 const nOf0 = (tg, ex) => parseInt(String((tg.find(r => r.exercise === ex) || {}).target || "").match(/(\d+)\s*×/)?.[1] || "3", 10);
 function repRange(ex) { const m = String(targetsFor(curName()).find(r => r.exercise === ex)?.target || "").match(/(\d+)\s*[–-]\s*(\d+)/); return m ? [+m[1], +m[2]] : [8, 12]; }
 function exLoad(ex, doc) { const prev = doc.sets.filter(x => x.exercise === ex && !x.skipped).pop(), t = targetsFor(doc.session).find(r => r.exercise === ex); return prev ? prev.load_kg : t ? parseLoad(t.load) : (lastSetsFor(ex, doc.date)?.sets.slice(-1)[0]?.load_kg || 10); }
-function allSets() { const o = []; for (const s of D.sessions) for (const x of (s.sets || [])) if (!x.skipped) o.push({ ...x, date: s.date, session: s.session }); return o.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); }
+function allSets() { const o = []; for (const s of D.sessions) for (const x of (s.sets || [])) if (!x.skipped && !x.cardio) o.push({ ...x, date: s.date, session: s.session }); return o.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); }
 function prsFor() {
   const best = {}, prs = new Set(), by = {};
   for (const x of allSets()) (by[x.date] = by[x.date] || []).push(x);
@@ -361,7 +364,18 @@ async function saveSession(doc) {
 }
 function openEx(ex, doc) { ui.ex = ex; ui.reps = ""; ui.rir = null; ui.repsOther = false; ui.ssPick = false; ui.load = exLoad(ex, doc); }
 async function logSet() {
-  const ex = ui.ex; if (!ex) return; const reps = parseInt(ui.reps, 10); if (!(reps > 0)) { toast("Enter reps"); return; }
+  const ex = ui.ex; if (!ex) return;
+  if (CARDIO(ex)) {
+    const doc = clone(curDoc()), n = doc.sets.filter(x => x.exercise === ex && !x.skipped).length + 1;
+    doc.sets = doc.sets.filter(x => !(x.exercise === ex && x.skipped));
+    doc.sets.push({ exercise: ex, muscle: "Cardio", set: n, cardio: true, minutes: ui.cmin || 0, km: ui.ckm || null, reps: ui.cmin || 0, load_kg: 0 });
+    doc.week = weekOf(doc.date); if (!doc.started) doc.started = new Date().toISOString(); doc.updated = new Date().toISOString();
+    if (!(await saveSession(doc))) return;
+    coachToast("up", `${ui.cmin} min${ui.ckm ? " · " + ui.ckm + " km" : ""} done`, "Logged as cardio.");
+    const tg = targetsFor(doc.session), t = tg.find(r => r.exercise === ex), nx = tg.find(r => r.order > (t?.order ?? 99) && !doc.sets.some(x => x.exercise === r.exercise));
+    if (n >= nOf(tg, ex)) { ui.ex = nx ? nx.exercise : null; if (nx) ui.load = parseLoad(nx.load); }
+    ui.cmin = null; setTimeout(checkAch, 4600); render(); return;
+  } const reps = parseInt(ui.reps, 10); if (!(reps > 0)) { toast("Enter reps"); return; }
   const doc = clone(curDoc()), tg = targetsFor(doc.session), before = xp().total;
   if (!BW(ex) && !(ui.load > 0)) { toast("Set the weight first"); return; }
   const n = doc.sets.filter(x => x.exercise === ex && !x.skipped).length + 1;
@@ -405,6 +419,7 @@ async function finishSession() {
       if (r.session !== doc.session) continue;
       const done = doc.sets.filter(x => x.exercise === r.exercise && !x.skipped);
       if (!done.length) { r.note = doc.sets.some(x => x.exercise === r.exercise && x.skipped) ? "Skipped " + doc.date.slice(5) : r.note; continue; }
+      if (CARDIO(r.exercise)) { const mins = done.reduce((t, x) => t + (x.minutes || x.reps || 0), 0), km = done.reduce((t, x) => t + (x.km || 0), 0); r.note = `Last: ${mins} min${km ? " · " + +km.toFixed(1) + " km" : ""}`; r.call = "cardio"; continue; }
       const top = topOf(r.target), reps = done.map(x => x.reps);
       if (BW(r.exercise)) { r.load = "BW"; const allTop = top && done.every(x => x.reps >= top); r.note = PROF && PROF.goal === "preg" ? "Same again: " + reps.join(" / ") : allTop ? "Up from " + Math.min(...reps) + " reps · add reps or a harder variation" : "Beat " + reps.join(" / "); r.call = PROF && PROF.goal === "preg" ? "hold" : allTop ? "up" : "same"; continue; }
       const max = Math.max(...done.map(x => x.load_kg));
@@ -822,7 +837,18 @@ function runCard() {
     <input name="hr" inputmode="numeric" placeholder="Average heart rate (optional)" aria-label="Average heart rate"><select name="sess" aria-label="Session"><option value="${nr.w}-${nr.s}">Week ${nr.w} · session ${nr.s}</option><option value="other">Free run</option></select>
     <div class="acts"><button class="btn pri" type="submit">Save run</button></div></form></div>`;
 }
+function cardioLogger(ex, n, doc) {
+  const t = targetsFor(doc.session).find(r => r.exercise === ex), tm = +((String(t?.target || "").match(/×\s*(\d+)/) || [])[1] || 20);
+  if (ui.cmin == null || ui.cex !== ex) { ui.cex = ex; ui.cmin = tm; ui.ckm = null; }
+  const kms = [null]; for (let k = 0.5; k <= 42.25; k += 0.5) kms.push(k);
+  return `<div class="logger"><div class="lbl">Cardio</div><div class="wheels w2">
+    <div class="wcol"><div class="wheel" data-wheel="cmin">${Array.from({ length: 180 }, (_, k) => k + 1).map(v => `<div class="wi ${v === ui.cmin ? "on" : ""}" data-v="${v}">${v}</div>`).join("")}</div><span class="wl">minutes</span></div>
+    <div class="wcol"><div class="wheel" data-wheel="ckm">${kms.map(v => `<div class="wi ${v === ui.ckm ? "on" : ""}" data-v="${v ?? ""}">${v ?? "–"}</div>`).join("")}</div><span class="wl">km (optional)</span></div></div>
+    <button class="btn pri wide" id="logbtn" data-tr="log">Log ${ui.cmin} min${ui.ckm ? " · " + ui.ckm + " km" : ""}</button>
+    <div class="acts"><button class="btn sm" data-tr="undo" data-ex="${esc(ex)}">Undo</button><button class="btn sm" data-tr="skip" data-ex="${esc(ex)}">Skip</button></div></div>`;
+}
 function logger(ex, n, doc) {
+  if (CARDIO(ex)) return cardioLogger(ex, n, doc);
   const bw = BW(ex), [lo, hi] = repRange(ex);
   if (ui.reps === "") { const prev = doc.sets.filter(x => x.exercise === ex && !x.skipped).pop(), last = lastSetsFor(ex, doc.date)?.sets[n - 1]; ui.reps = String(prev ? prev.reps : last ? last.reps : hi); }
   const r = +ui.reps || 0, c0 = Math.max(1, Math.min(lo - 1, r - 2)), chips = []; for (let i = c0; chips.length < 7; i++) chips.push(i);
@@ -862,13 +888,13 @@ function vToday() {
   if (gw && !doc.sets.length && !doc.done) h += `<div class="card"><div class="lbl">General warm-up</div><div class="note">${esc(gw)}</div></div>`;
   for (const ex of exs) {
     const t = tg.find(r => r.exercise === ex) || { load: "", target: "Extra", note: "" }, done = doneOf(ex), on = ui.ex === ex, n = nOf(tg, ex);
-    if (finished(ex) && !on) { h += `<button class="card exdone" data-tr="ex" data-ex="${esc(ex)}"><span class="tick ok" aria-hidden="true">✓</span><b>${esc(ex)}</b><span>${skipOf(ex) ? "Skipped" : done.map(x => (x.bodyweight ? "BW" : x.load_kg) + "×" + x.reps).join(" · ")}</span></button>`; continue; }
+    if (finished(ex) && !on) { h += `<button class="card exdone" data-tr="ex" data-ex="${esc(ex)}"><span class="tick ok" aria-hidden="true">✓</span><b>${esc(ex)}</b><span>${skipOf(ex) ? "Skipped" : done.map(x => x.cardio ? x.minutes + " min" + (x.km ? " · " + x.km + " km" : "") : (x.bodyweight ? "BW" : x.load_kg) + "×" + x.reps).join(" · ")}</span></button>`; continue; }
     const last = lastSetsFor(ex, doc.date);
     h += `<div class="card ${on ? "exon" : ""}"><button class="exhead" data-tr="ex" data-ex="${esc(ex)}" aria-expanded="${on}"><div class="l"><h3>${esc(ex)} ${infoBtn(ex)}</h3>
-      ${SS[ex] ? `<div class="note" style="color:var(--tint)">Superset with ${esc(SS[ex])}</div>` : ""}${(() => { const k = callOf(t, ex); return t.target === "Extra" ? `<div class="note">Extra exercise</div>` : `<div class="cload"><b>${esc(BW(ex) ? "Bodyweight" : t.load || "Pick a weight")}</b><span>${esc(t.target)}</span>${k.badge ? `<i class="ccall c-${k.c}">${esc(k.badge)}</i>` : ""}</div>${on ? `<div class="cwhy">${esc(k.why)}</div>` : ""}`; })()}
+      ${SS[ex] ? `<div class="note" style="color:var(--tint)">Superset with ${esc(SS[ex])}</div>` : ""}${(() => { const k = callOf(t, ex); const cmin = CARDIO(ex) ? +((String(t.target).match(/×\s*(\d+)/) || [])[1] || 20) : 0; return t.target === "Extra" ? `<div class="note">Extra exercise</div>` : `<div class="cload"><b>${esc(CARDIO(ex) ? cmin + " min" : BW(ex) ? "Bodyweight" : t.load || "Pick a weight")}</b><span>${esc(CARDIO(ex) ? "cardio" : t.target)}</span>${k.badge ? `<i class="ccall c-${k.c}">${esc(k.badge)}</i>` : ""}</div>${on ? `<div class="cwhy">${esc(k.why)}</div>` : ""}`; })()}
       ${last && on ? `<div class="note">Last time (${new Date(last.date + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" })}): ${last.sets.map(x => (x.bodyweight ? "BW" : x.load_kg) + "×" + x.reps).join(", ")}</div>` : ""}</div>
       <span class="tag ${done.length >= n ? "t-good" : ""}">${done.length}/${n}</span></button>
-      ${done.length ? `<div class="chips cwrap">${done.map(x => `<span class="tag ${prs.has(doc.date + "|" + ex + "|" + x.set) ? "t-warn" : "t-muted"}">${x.bodyweight ? "BW" : x.load_kg + " kg"} × ${x.reps}${x.rir != null ? " @" + x.rir : ""}${prs.has(doc.date + "|" + ex + "|" + x.set) ? " · PR" : ""}</span>`).join("")}</div>` : ""}
+      ${done.length ? `<div class="chips cwrap">${done.map(x => x.cardio ? `<span class="tag t-muted">${x.minutes} min${x.km ? " · " + x.km + " km" : ""}</span>` : `<span class="tag ${prs.has(doc.date + "|" + ex + "|" + x.set) ? "t-warn" : "t-muted"}">${x.bodyweight ? "BW" : x.load_kg + " kg"} × ${x.reps}${x.rir != null ? " @" + x.rir : ""}${prs.has(doc.date + "|" + ex + "|" + x.set) ? " · PR" : ""}</span>`).join("")}</div>` : ""}
       ${on && !done.length ? warmHTML(ex, exLoad(ex, doc)) : ""}${on ? logger(ex, done.length + 1, doc) : ""}</div>`;
   }
   h += `${!exs.length ? `<div class="card"><div class="note">Custom session: pick your exercises.</div></div>` : ""}<button class="btn wide" data-tr="pick-open">Add exercise</button>`;
@@ -948,8 +974,8 @@ function initWheels() {
     let t = null;
     w.addEventListener("scroll", () => { clearTimeout(t); const i = Math.max(0, Math.min(items.length - 1, Math.round(w.scrollTop / h)));
       items.forEach((x, j) => x.classList.toggle("on", j === i)); const v = items[i].dataset.v;
-      if (k === "reps") ui.reps = v; else if (k === "rir") ui.rir = v === "" ? null : +v; else ui.load = +v;
-      const lb = document.getElementById("logbtn"); if (lb) lb.textContent = `Log ${ui.reps || "–"} × ${BW(ui.ex) ? "BW" : ui.load + " kg"}`;
+      if (k === "reps") ui.reps = v; else if (k === "rir") ui.rir = v === "" ? null : +v; else if (k === "cmin") ui.cmin = +v; else if (k === "ckm") ui.ckm = v === "" ? null : +v; else ui.load = +v;
+      const lb = document.getElementById("logbtn"); if (lb) lb.textContent = CARDIO(ui.ex) ? `Log ${ui.cmin} min${ui.ckm ? " · " + ui.ckm + " km" : ""}` : `Log ${ui.reps || "–"} × ${BW(ui.ex) ? "BW" : ui.load + " kg"}`;
       t = setTimeout(() => { try { navigator.vibrate?.(5); } catch { } }, 90); }, { passive: true });
     // block any sideways drag on the wheel (iOS can otherwise pan the page horizontally)
     let sx = 0, sy = 0; w.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });

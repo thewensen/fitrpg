@@ -23,6 +23,7 @@ export function mount(el) {
 }
 const routine = () => P.routine || (P.rows.length ? clone(DEF_ROUTINE) : { rot: [], days: {} });
 const templates = () => { const r = routine(), names = [...new Set(P.rows.map(x => x.session))]; return [...r.rot.filter(n => names.includes(n) || true), ...names.filter(n => !r.rot.includes(n))].filter((n, i, a) => a.indexOf(n) === i); };
+const isCardio = x => { const l = EXLIB.find(z => z[0].toLowerCase() === String(x).toLowerCase()); return !!l && (l[3] === "C" || l[2] === "Cardio"); };
 const rowsOf = n => P.rows.filter(r => r.session === n).sort((a, b) => a.order - b.order);
 const parse = t => { const m = String(t || "").match(/(\d+)\s*×\s*(\d+)(?:\s*[–-]\s*(\d+))?/); return m ? { sets: +m[1], lo: +m[2], hi: +(m[3] || m[2]) } : { sets: 3, lo: 8, hi: 12 }; };
 const fmtT = (s, lo, hi) => `${s} × ${lo}${hi && hi !== lo ? "–" + hi : ""}`;
@@ -58,13 +59,14 @@ function render() {
       ${op ? `<div class="tplbody">
         ${rs.map((x, i) => { const t = parse(x.target); return `<div class="exr">
           <div class="exn"><b>${esc(x.exercise)} ${infoBtn(x.exercise)}</b><span>${x.note ? "Last result: " + esc(x.note) : "No sessions yet"}</span></div>
+          ${isCardio(x.exercise) ? `<div class="exf"><label>Minutes<input type="number" min="1" max="300" inputmode="numeric" value="${t.lo}" data-pi="mins" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label><label class="exss">Superset<select data-pi="ss" data-n="${esc(n)}" data-x="${esc(x.exercise)}"><option value="">None</option>${rs.filter(o => o.exercise !== x.exercise).map(o => `<option ${x.ss === o.exercise ? "selected" : ""}>${esc(o.exercise)}</option>`).join("")}</select></label></div>` : `
           <div class="exf">
             <label>Sets<input type="number" min="1" max="10" inputmode="numeric" value="${t.sets}" data-pi="sets" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
             <label>Reps<input type="text" inputmode="numeric" value="${t.lo}${t.hi !== t.lo ? "–" + t.hi : ""}" data-pi="reps" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
             <label>Load<input type="text" value="${esc(x.load || "")}" placeholder="kg or BW" data-pi="load" data-n="${esc(n)}" data-x="${esc(x.exercise)}"></label>
             <label class="exss">Superset<select data-pi="ss" data-n="${esc(n)}" data-x="${esc(x.exercise)}"><option value="">None</option>${rs.filter(o => o.exercise !== x.exercise).map(o => `<option ${x.ss === o.exercise ? "selected" : ""}>${esc(o.exercise)}</option>`).join("")}</select></label>
 
-          </div>
+          </div>`}
           <div class="exa"><button class="ib" data-p="up" data-n="${esc(n)}" data-i="${i}" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button class="ib" data-p="down" data-n="${esc(n)}" data-i="${i}" ${i < rs.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button class="ib" data-p="del" data-n="${esc(n)}" data-x="${esc(x.exercise)}" aria-label="Remove exercise">✕</button></div>
         </div>`; }).join("") || `<div class="note">No exercises yet.</div>`}
         <form class="addx" data-pf="addx" data-n="${esc(n)}"><input name="x" list="exlist" placeholder="Add exercise (search or type your own)" autocomplete="off" required><button class="btn pri">Add</button></form>
@@ -127,6 +129,7 @@ export function onChange(e) {
   if (k === "sets") r.target = fmtT(Math.max(1, Math.min(10, +t.value || 1)), cur.lo, cur.hi);
   if (k === "reps") { const m = t.value.match(/(\d+)\s*(?:[–-]\s*(\d+))?/); if (m) r.target = fmtT(cur.sets, +m[1], +(m[2] || m[1])); }
   if (k === "load") r.load = t.value.trim();
+  if (k === "mins") { const m = Math.max(1, Math.min(300, +t.value || 20)); r.target = `1 × ${m}`; r.load = ""; }
   if (k === "ss") { // pair both ways; unpair any old partners
     for (const o of rowsOf(n)) if (o.exercise === r.ss || o.ss === r.exercise || (t.value && (o.exercise === t.value || o.ss === t.value))) { if (o !== r) delete o.ss; }
     if (t.value) { r.ss = t.value; const p = row(n, t.value); if (p) p.ss = r.exercise; } else delete r.ss;
@@ -146,7 +149,8 @@ export function onSubmit(e) {
     if (row(n, x)) { toast("Already in this template"); return true; }
     const lib = EXLIB.find(z => z[0].toLowerCase() === x.toLowerCase()), bw = lib && lib[2] === "Bodyweight";
     if (!lib) { createEx(x, c => { P.rows.push({ session: n, exercise: c[0], order: rowsOf(n).length + 1, target: "3 × 8–12", load: c[2] === "Bodyweight" ? "BW" : "", note: "", next: false, due: "" }); touch(); }); return true; }
-    P.rows.push({ session: n, exercise: lib ? lib[0] : x, order: rowsOf(n).length + 1, target: "3 × 8–12", load: bw ? "BW" : "", note: "", next: false, due: "" });
+    const cardio = lib && (lib[3] === "C" || lib[2] === "Cardio");
+    P.rows.push({ session: n, exercise: lib ? lib[0] : x, order: rowsOf(n).length + 1, target: cardio ? "1 × 30" : "3 × 8–12", load: bw && !cardio ? "BW" : "", note: "", next: false, due: "" });
     touch(); return true;
   }
   return false;

@@ -223,7 +223,7 @@ export function recommend(p) {
   if ((p.goal || "") === "preg") return recommendPreg(p);
   const goal = p.goal || "muscle", preg = goal === "preg", tri = p.trimester;
   let days = Math.min(6, Math.max(2, p.days || 3)); const asked = days;
-  if (preg) days = Math.min(days, 4); if (goal === "hybrid") days = Math.min(days, 4);
+  if (preg) days = Math.min(days, 4); const cardioDays = goal === "hybrid" ? Math.min(2, Math.max(0, asked - 2)) : 0; if (goal === "hybrid") days = Math.max(2, Math.min(4, asked - cardioDays));
   const exp = p.experience || "new", eq = new Set([...(p.equipment || []), ...(p.location === "home" ? ["home"] : [])]);
   const key = preg || goal === "fit" ? (days >= 4 ? 4 : days === 3 ? 3 : 2) : days === 3 && exp !== "new" && goal !== "hybrid" ? "3x" : days === 6 && exp === "new" ? 4 : days;
   const [name, wos, wd] = SPLITS[key];
@@ -278,5 +278,9 @@ export function recommend(p) {
   const freq = /Full Body/.test(name) ? ({ 2: "twice", 3: "three times" }[days]) : key === "3x" ? "once" : "twice";
   const GW = { muscle: "To build muscle, sets sit in the 6–15 rep range where growth happens" + (FOC ? `, and your ${p.focus} get priority: trained early in the session with an extra exercise and an extra set` : ""), strength: "To get stronger, the big lifts come first with heavy, low-rep sets and fewer extras", fat: "To lose fat while keeping muscle, sets run a little higher in reps and each session ends with a short conditioning finisher", fit: "For overall fitness, this keeps sessions balanced and moderate", hybrid: `To run and lift, this keeps lifting to ${days} days with lower volume so your legs stay fresh for running${asked > days ? " on the other days" : ""}`, preg: "For pregnancy, loads are kept light (stop with 2–3 reps still in the tank), heavy hinging, crunches and high-impact moves are left out" + (tri === "2" || tri === "3" ? ", nothing has you lying flat on your back" : "") + (tri === "3" ? ", and lunges are swapped for steadier moves" : "") };
   const why = `${GW[goal]}. ${days === 6 && exp === "new" && !preg ? "4 days is a better start than 6, so this uses Upper / Lower (add days later). " : ""}${preg && asked > days ? "It caps training at 4 days a week to leave room for rest. " : ""}It trains every muscle ${freq} a week in about ${p.minutes || 45} minutes, ${eq.size && !(eq.size === 1 && eq.has("home")) ? "using what you have " + (PLACE[p.location] || "") : "using only your bodyweight"}.${p.age >= 50 && !preg ? " Starting weights are set a little lighter for your age; spend an extra few minutes warming up." : ""}${p.age && p.age < 18 ? " Starting weights are kept light: focus on technique before load, ideally with a coach." : ""}${preg ? " Check with your doctor or midwife before starting, and stop if anything feels wrong (pain, dizziness, bleeding or shortness of breath)." : ""}`;
-  return { name, why, w, loads: !!bw && w.some(x => x.xs.some(e => /^\d/.test(e[2]))) };
+  // Run-and-lift: cardio sessions on the days lifting leaves free
+  if (cardioDays) { const used = new Set(w.map(x => x.d)), free = [3, 6, 0, 2, 4, 1, 5].filter(d => !used.has(d)), mins = PER[p.minutes] ? Math.min(45, p.minutes) : 30;
+    const C = [["Easy Run", [["Running", `1 × ${Math.max(20, mins)}`, ""]]], ["Intervals", [["Interval Run", "1 × 20", ""]]]];
+    C.slice(0, cardioDays).forEach(([n, xs], i) => w.push({ n, d: free[i], xs })); }
+  return { name: name + (cardioDays ? ` + ${cardioDays} cardio` : ""), why, w, loads: !!bw && w.some(x => x.xs.some(e => /^\d/.test(e[2]))) };
 }

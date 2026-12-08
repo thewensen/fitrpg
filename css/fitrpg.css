@@ -285,3 +285,4 @@ html.cx body{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24p
 .lgs i{font:600 13px/1 var(--mono,monospace);font-style:normal;min-width:26px;text-align:center;padding:5px 6px;border-radius:8px;background:var(--pane-2);color:var(--text)}
 .lgs u{width:10px}
 .lgs.skip{color:var(--text-3);font-size:13px}
+.wheels.w2{grid-template-columns:1fr 1fr!important}.ccall.c-cardio{color:var(--data)}

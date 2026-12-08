@@ -346,3 +346,10 @@ html.cx body{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24p
 .wact .linkb{white-space:nowrap}
 .pnew .btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:8px;padding-right:8px}
 .whead{padding-left:20px}
+/* Compact workout cards */
+html[data-skin] #v-program .card.wcard{padding:0!important;margin-bottom:10px!important}
+html[data-skin] #v-program .card.wcard .whead{padding:12px 16px 4px!important;min-height:0!important;margin:0!important}
+html[data-skin] #v-program .card.wcard:not(.op) .whead{padding-bottom:2px!important}
+html[data-skin] #v-program .card.wcard .wpeek{padding:0 16px 12px!important;margin:0!important}
+html[data-skin] #v-program .card.wcard.op .whead{padding-bottom:10px!important}
+html[data-skin] #v-program .card.wcard .whead b{font-size:17px}

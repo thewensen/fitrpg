@@ -124,6 +124,9 @@ export const summary = () => ({ due: !isRunDay() && !curDoc().done && D.ready &&
 
 /* ---------- game layer (ported from Iron Ledger) ---------- */
 
+// Metal colours are too pale on light themes: use deeper shades there so labels stay readable
+const DARKT = { "#cd7f32": "#93500f", "#c9ced6": "#5f6873", "#ffcc33": "#946b00", "#7fe0d8": "#1a7d75", "#b9f2ff": "#23799a", "#6b6b6b": "#50545a", "#5a5a5a": "#50545a" };
+const tcol = c => /light$/.test(document.documentElement.dataset.skin || "") ? (DARKT[c] || c) : c;
 const TIERS = ["Locked", "Bronze", "Silver", "Gold"], TCOL = ["#5a5a5a", "#cd7f32", "#c9ced6", "#ffcc33"];
 const SYN0 = {"Barbell bench press":{Triceps:.5,"Front delts":.5},"Incline barbell bench press":{Triceps:.5,"Front delts":.5},"Overhead press":{Triceps:.5},"Pull-ups":{Biceps:.5,"Rear delts":.3},"Single-arm cable row":{Biceps:.5,"Rear delts":.5},"Seated cable row":{Biceps:.5,"Rear delts":.5},"Barbell squat":{Glutes:.5},"Romanian deadlift":{Glutes:.5,"Lower back":.5},"Cable crossover fly":{"Front delts":.3}};
 const SYN = Object.fromEntries(Object.entries(SYN0));
@@ -289,7 +292,7 @@ function trophyGrid() {
   const got = ts.reduce((a, t) => a + t.tier, 0);
   return `<div class="card"><h2><span>Trophies</span><span class="cnt">${got}/${ts.length * 3}</span></h2>
     <svg width="0" height="0" style="position:absolute"><defs><radialGradient id="mshine" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></radialGradient></defs></svg>
-    <div class="tgrid">${ts.map(t => `<button class="trophy ${t.tier ? "" : "off"}" data-tr="trophy" data-id="${t.id}">${medalSVG(t.tier, t.id)}<span class="tn">${esc(t.name)}</span><span class="tt" style="color:${t.tier ? TCOL[t.tier] : "var(--text-2)"}">${t.single ? (t.tier ? "Earned" : "Locked") : TIERS[t.tier]} · ${Math.round(t.done * 100)}%</span></button>`).join("")}</div></div>`;
+    <div class="tgrid">${ts.map(t => `<button class="trophy ${t.tier ? "" : "off"}" data-tr="trophy" data-id="${t.id}">${medalSVG(t.tier, t.id)}<span class="tn">${esc(t.name)}</span><span class="tt" style="color:${t.tier ? tcol(TCOL[t.tier]) : "var(--text-2)"}">${t.single ? (t.tier ? "Earned" : "Locked") : TIERS[t.tier]} · ${Math.round(t.done * 100)}%</span></button>`).join("")}</div></div>`;
 }
 function trophyToast(id) { const t = trophies(xp().total).find(x => x.id === id); if (t) toast(`${t.name}: ${t.desc}. ${t.single ? (t.tier ? "Earned." : "Not yet.") : `${t.val} ${t.unit}. ${t.next ? `${TIERS[t.tier + 1]} at ${t.next}` : "Maxed out"}`}`); }
 function bossCard() {
@@ -776,7 +779,7 @@ function showUnlock(list) {
     <div class="card" style="max-width:340px;width:100%;text-align:center;padding:22px 18px">
       <div class="lbl">${list.length > 1 ? list.length + " trophies unlocked" : "Trophy unlocked"}</div>
       ${list.map(t => `<div style="margin:12px 0">${medalSVG(t.tier, t.id)}<h3 style="margin:6px 0 2px">${esc(t.name)}</h3>
-        <div style="color:${TCOL[t.tier]};font-weight:700">${TIERS[t.tier]}</div><div class="note">${esc(t.desc)}</div>
+        <div style="color:${tcol(TCOL[t.tier])};font-weight:700">${TIERS[t.tier]}</div><div class="note">${esc(t.desc)}</div>
         ${!t.single ? `<div class="note small">+${[0, 25, 50, 100][t.tier]} XP${t.next ? ` · next: ${TIERS[t.tier + 1] || ""}` : ""}</div>` : ""}</div>`).join("")}
       <div class="acts" style="justify-content:center"><button class="btn pri" id="tuOk">Nice</button><button class="btn" id="tuSee">See trophies</button></div>
     </div>`;

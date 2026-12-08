@@ -552,7 +552,7 @@ function recapCard(closable) {
   const r = recapData(); if (!r) return "";
   if (closable) { try { if (localStorage.getItem("il-recap-" + (window.__ilUid || "")) === r.wk) return ""; } catch { } }
   const d = new Date(r.wk + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" });
-  return `<div class="card recap"><h2><span>Last week</span><span class="cnt">from ${d}</span>${closable ? `<button class="ib" data-tr="recapx" data-k="${r.wk}" aria-label="Dismiss">✕</button>` : ""}</h2>
+  return `<div class="card recap"><h2><span>Last week</span><span class="rhr"><span class="cnt">from ${d}</span>${closable ? `<button class="ib" data-tr="recapx" data-k="${r.wk}" aria-label="Dismiss">✕</button>` : ""}</span></h2>
     <div class="rgrid"><div><b>${r.n}/${r.of}</b><span>sessions</span></div><div><b>${r.sets}</b><span>sets</span></div><div><b>${(r.vol / 1000).toFixed(1)}t</b><span>lifted</span></div><div><b>${r.pr}</b><span>PRs</span></div></div>
     <div class="rcalls"><span class="c-up">▲ ${r.up} heavier</span><span class="c-same">= ${r.same} same weight</span><span class="c-down">▼ ${r.down} lighter</span></div>
     <div class="note">Quests ${r.qd}/${r.qn}${r.top ? ` · most work: ${esc(r.top[0])} (${r.top[1]} sets)` : ""}${r.low ? ` · least: ${esc(r.low[0])} (${r.low[1]})` : ""}</div></div>`;
@@ -824,11 +824,15 @@ function logger(ex, n, doc) {
   const r = +ui.reps || 0, c0 = Math.max(1, Math.min(lo - 1, r - 2)), chips = []; for (let i = c0; chips.length < 7; i++) chips.push(i);
   const ss = ssOf(doc)[ex];
   return `<div class="logger">
-    <div class="lbl">Set ${n} · reps</div>
-    <div class="chips cwrap">${chips.map(i => `<button class="chipb ${i === r ? "on" : ""} ${i >= lo && i <= hi ? "inr" : ""}" data-tr="reps" data-v="${i}">${i}</button>`).join("")}${ui.repsOther || !chips.includes(r) ? `<input class="repsin" data-tr-in="reps" inputmode="numeric" value="${chips.includes(r) ? "" : esc(ui.reps)}" placeholder="#" aria-label="Reps">` : `<button class="chipb" data-tr="reps-other" aria-label="Other number">…</button>`}</div>
-    <div class="lgrid">${bw ? `<div class="stepper"><b>Bodyweight</b></div>` : `<div class="stepper"><button class="btn sm" data-tr="load" data-d="-" aria-label="Less weight">−</button><b>${ui.load}<small> kg</small></b><button class="btn sm" data-tr="load" data-d="+" aria-label="More weight">+</button></div>`}
+    <div class="lbl">Set ${n}</div>
+    <div class="wheels">
+      <div class="wcol"><div class="wheel" data-wheel="reps" data-lo="${lo}" data-hi="${hi}">${Array.from({ length: 40 }, (_, k) => k + 1).map(v => `<div class="wi ${v === r ? "on" : ""} ${v >= lo && v <= hi ? "inr" : ""}" data-v="${v}">${v}</div>`).join("")}</div><span class="wl">reps</span></div>
+      ${bw ? `<div class="wcol"><div class="wheel static"><div class="wi on">BW</div></div><span class="wl">bodyweight</span></div>` : (() => { const st = /cable|smith/i.test(ex) ? 5 : 2.5, max = Math.max(150, Math.ceil((ui.load + 100) / st) * st), vals = []; for (let v = 0; v <= max + 1e-9; v += st) vals.push(+v.toFixed(1));
+        return `<div class="wcol"><div class="wheel" data-wheel="load">${vals.map(v => `<div class="wi ${v === ui.load ? "on" : ""}" data-v="${v}">${v}</div>`).join("")}</div><span class="wl">kg</span></div>`; })()}
+    </div>
+    <div class="lgrid">
     <div class="rir"><span class="lbl">RIR</span>${[0, 1, 2, 3].map(x => `<button class="chipb ${ui.rir === x ? "on" : ""}" data-tr="rir" data-v="${x}">${x === 3 ? "3+" : x}</button>`).join("")}</div></div>
-    <button class="btn pri wide" data-tr="log">Log ${esc(ui.reps || "–")} × ${bw ? "BW" : ui.load + " kg"}</button>
+    <button class="btn pri wide" id="logbtn" data-tr="log">Log ${esc(ui.reps || "–")} × ${bw ? "BW" : ui.load + " kg"}</button>
     <div class="acts"><button class="btn sm" data-tr="undo" data-ex="${esc(ex)}">Undo</button><button class="btn sm" data-tr="skip" data-ex="${esc(ex)}">Skip</button><button class="btn sm" data-tr="ss" data-ex="${esc(ex)}">${ss ? "Unlink superset" : "Superset"}</button><button class="btn sm" data-tr="rest" data-ex="${esc(ex)}">Rest ${fmt(REST(ex))}</button></div>
     ${ui.ssPick ? `<div class="lbl mt">Pair with</div><div class="chips cwrap">${(ui._exs || []).filter(e => e !== ex).map(e => `<button class="chipb" data-tr="sswith" data-ex="${esc(ex)}" data-with="${esc(e)}">${esc(e)}</button>`).join("")}</div>` : ""}
   </div>`;
@@ -933,6 +937,20 @@ function showUnlock(list) {
   toast(list.map(t => `🏅 ${t.name} · ${TIERS[t.tier]}`).join(" · "));
 }
 
+// Scroll wheels for reps and weight: snap to a value, centre the current one, update the Log button live
+function initWheels() {
+  for (const w of el.querySelectorAll(".wheel[data-wheel]")) {
+    const items = [...w.children], k = w.dataset.wheel, on = w.querySelector(".wi.on") || items[0];
+    const h = on.offsetHeight || 40; w.scrollTop = items.indexOf(on) * h;
+    let t = null;
+    w.addEventListener("scroll", () => { clearTimeout(t); const i = Math.max(0, Math.min(items.length - 1, Math.round(w.scrollTop / h)));
+      items.forEach((x, j) => x.classList.toggle("on", j === i)); const v = items[i].dataset.v;
+      if (k === "reps") ui.reps = v; else ui.load = +v;
+      const lb = document.getElementById("logbtn"); if (lb) lb.textContent = `Log ${ui.reps || "–"} × ${k === "load" || !BW(ui.ex) ? ui.load + " kg" : "BW"}`;
+      t = setTimeout(() => { try { navigator.vibrate?.(5); } catch { } }, 90); }, { passive: true });
+    w.addEventListener("click", e => { const it = e.target.closest(".wi"); if (it) w.scrollTo({ top: items.indexOf(it) * h, behavior: "smooth" }); });
+  }
+}
 export function render() {
   if (!el) return;
   checkTrophies();
@@ -940,6 +958,7 @@ export function render() {
   el.innerHTML = (D.err ? `<div class="banner"><b>Not live</b><div class="small">${esc(D.err)}</div></div>` : "") + (ui.view === "quests" ? vQuests() : ui.view === "progress" ? vProgress() : ui.view === "coach" ? vCoach() : ui.view === "run" ? vRun() : vToday());
   const f = el.querySelector(".pickq"); if (f && ui.picker?.focus) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
   const ri = el.querySelector(".repsin"); if (ri && ui.repsOther) { ri.focus(); }
+  initWheels();
   if (ui.view === "coach") { const key = CO.msgs.length + "|" + (CO.msgs[CO.msgs.length - 1]?.t || "").length; if (ui._coachKey !== key || !ui._inCoach) { ui._coachKey = key; const go = () => { window.scrollTo(0, document.documentElement.scrollHeight); const m = el.querySelector(".msgs"); if (m) m.scrollTop = m.scrollHeight; }; requestAnimationFrame(go); setTimeout(go, 120); setTimeout(go, 400); } ui._inCoach = true; } else ui._inCoach = false;
 }
 

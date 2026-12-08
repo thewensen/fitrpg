@@ -17,6 +17,7 @@ const WHERE = {
 const Q = [
   { k: "body", t: "About you", s: "Used to suggest starting weights. Stays private to your account." },
   { k: "goal", t: "What's your main goal?", s: "Your plan's reps, sets and exercises are tuned to it." },
+  { k: "focus", t: "Any muscle group to prioritise?", s: "It's trained early in each session with an extra exercise and extra sets. Everything else still gets trained.", opts: [["balanced", "Balanced", "Even development everywhere"], ["chest", "Chest", ""], ["back", "Back", "Width and thickness"], ["shoulders", "Shoulders", ""], ["arms", "Arms", "Biceps and triceps"], ["legs", "Legs", "Quads, hamstrings and calves"], ["glutes", "Glutes", ""]] },
   { k: "tri", t: "Which trimester are you in?", s: "Exercises are chosen to stay safe as your pregnancy progresses.", opts: [["1", "First trimester", "Weeks 1–13"], ["2", "Second trimester", "Weeks 14–27"], ["3", "Third trimester", "Week 28 onwards"], ["post", "Postpartum", "Returning after birth (with clearance)"]] },
   { k: "exp", t: "How long have you been training?", opts: [["new", "Just starting", "Less than 6 months"], ["mid", "Some experience", "6 months to 2 years"], ["adv", "Experienced", "More than 2 years"]] },
   { k: "where", t: "Where do you usually train?", opts: Object.entries(WHERE).map(([k, v]) => [k, v[0], v[1]]) },
@@ -31,7 +32,7 @@ const O = { step: 0, a: { sex: "", h: "", w: "", eq: [] }, el: null, done: null 
 export function start(el, done) { O.el = el; O.done = done; O.step = 0; draw(); }
 
 const GOALS = [["muscle", "Build muscle", "Size and shape"], ["strength", "Get stronger", "Lift heavier on the big lifts"], ["fat", "Lose fat", "Burn more, keep your muscle"], ["fit", "Stay fit and healthy", "Feel good, move well"], ["hybrid", "Run and lift", "Strength alongside running or sport"], ["preg", "Stay active in pregnancy", "Safe, gentle strength for you and baby"]];
-function steps() { return Q.filter(q => !(O.a.mode === "own" && (q.k === "days" || q.k === "mins")) && !(q.k === "tri" && O.a.goal !== "preg")); }
+function steps() { return Q.filter(q => !(O.a.mode === "own" && (q.k === "days" || q.k === "mins")) && !(q.k === "tri" && O.a.goal !== "preg") && !(q.k === "focus" && O.a.goal !== "muscle")); }
 function draw() {
   const qs = steps(), q = qs[O.step], a = O.a, n = qs.length;
   let body = "";
@@ -78,7 +79,7 @@ export function onClick(e) {
 }
 
 async function finish() {
-  const a = O.a, profile = { goal: a.goal || "muscle", trimester: a.goal === "preg" ? a.tri : null, sex: a.sex, height_cm: +a.h || null, weight_kg: +a.w || null, experience: a.exp, location: a.where, equipment: a.eq, mode: a.mode, days: +a.days || null, minutes: +a.mins || null, updated: new Date().toISOString() };
+  const a = O.a, profile = { goal: a.goal || "muscle", focus: a.goal === "muscle" ? (a.focus || "balanced") : null, trimester: a.goal === "preg" ? a.tri : null, sex: a.sex, height_cm: +a.h || null, weight_kg: +a.w || null, experience: a.exp, location: a.where, equipment: a.eq, mode: a.mode, days: +a.days || null, minutes: +a.mins || null, updated: new Date().toISOString() };
   try { await db.doc("settings/profile").set(profile); await db.doc("settings/theme").set({ ...theme.current(), updated: profile.updated }); } catch { }
   if (a.mode === "own") return O.done("own");
   O.plan = recommend(profile); O.preview = true; preview();
@@ -253,21 +254,27 @@ export function recommend(p) {
     const perHand = c.need.includes("db") || c.n.startsWith("Goblet");
     return String(round(bw * c.r * sexF * expF * goalF, perHand ? 2 : 2.5));
   };
+  // Muscle focus: on workouts that train it, its exercises move up front, get an extra exercise and one more set each
+  const FOC = { chest: ["hpush", "incline", "hpush:1"], back: ["vpull", "hpull", "hpull:1"], shoulders: ["vpush", "lateral", "rear", "lateral:1"], arms: ["biceps", "triceps", "biceps:1", "triceps:1"], legs: ["squat", "quad", "ham", "lunge", "calf"], glutes: ["glute", "hinge", "lunge", "glute:1"] }[p.focus] || null;
+  const order = n => { const base = TPL[n]; if (!FOC) return base; const hit = base.filter(x => FOC.includes(x.split(":")[0]) || FOC.includes(x)); if (!hit.length) return base; const extra = FOC.find(x => !base.includes(x)); const f = [...hit, ...(extra ? [extra] : [])], at = /arms|shoulders/.test(p.focus) ? 2 : 1, head = base.slice(0, at).filter(x => !f.includes(x)); // small muscles go after the first two big lifts
+    return [...head, ...f, ...base.filter(x => !f.includes(x) && !head.includes(x))]; };
+  const isFoc = s => FOC && FOC.some(f => f.split(":")[0] === s.split(":")[0]);
   const w = wos.map((n, i) => {
     const used = new Set(), xs = [];
-    for (const s of TPL[n]) {
+    for (const s of order(n)) {
       if (xs.length >= per) break;
       const [slot, alt] = s.split(":"); let opts = SLOTS[slot].filter(has).filter(c => !used.has(c.n));
       if (slot === "vpull" && exp === "new") opts = [...opts.filter(c => c.kind !== "b"), ...opts.filter(c => c.kind === "b")]; // pulldown before pull-ups for beginners
       const c = opts[+alt || 0] || opts[0]; if (!c) continue;
-      used.add(c.n); xs.push([c.n, target(c, slot, xs.length === 0), load(c)]);
+      let tg = target(c, slot, xs.length === 0); if (isFoc(s) && c.kind !== "t") tg = tg.replace(/^(\d+)/, m => String(Math.min(5, +m + 1)));
+      used.add(c.n); xs.push([c.n, tg, load(c)]);
     }
     if (goal === "fat") { const f = SLOTS.fin.filter(has)[0]; if (f) { if (xs.length >= per) xs.pop(); xs.push([f.n, target(f), ""]); } }
     return { n, d: wd[i], xs };
   });
   const PLACE = { gym: "at the gym", homegym: "in your home gym", street: "at the street gym", home: "at home" };
   const freq = /Full Body/.test(name) ? ({ 2: "twice", 3: "three times" }[days]) : key === "3x" ? "once" : "twice";
-  const GW = { muscle: "To build muscle, sets sit in the 6–15 rep range where growth happens", strength: "To get stronger, the big lifts come first with heavy, low-rep sets and fewer extras", fat: "To lose fat while keeping muscle, sets run a little higher in reps and each session ends with a short conditioning finisher", fit: "For overall fitness, this keeps sessions balanced and moderate", hybrid: `To run and lift, this keeps lifting to ${days} days with lower volume so your legs stay fresh for running${asked > days ? " on the other days" : ""}`, preg: "For pregnancy, loads are kept light (stop with 2–3 reps still in the tank), heavy hinging, crunches and high-impact moves are left out" + (tri === "2" || tri === "3" ? ", nothing has you lying flat on your back" : "") + (tri === "3" ? ", and lunges are swapped for steadier moves" : "") };
+  const GW = { muscle: "To build muscle, sets sit in the 6–15 rep range where growth happens" + (FOC ? `, and your ${p.focus} get priority: trained early in the session with an extra exercise and an extra set` : ""), strength: "To get stronger, the big lifts come first with heavy, low-rep sets and fewer extras", fat: "To lose fat while keeping muscle, sets run a little higher in reps and each session ends with a short conditioning finisher", fit: "For overall fitness, this keeps sessions balanced and moderate", hybrid: `To run and lift, this keeps lifting to ${days} days with lower volume so your legs stay fresh for running${asked > days ? " on the other days" : ""}`, preg: "For pregnancy, loads are kept light (stop with 2–3 reps still in the tank), heavy hinging, crunches and high-impact moves are left out" + (tri === "2" || tri === "3" ? ", nothing has you lying flat on your back" : "") + (tri === "3" ? ", and lunges are swapped for steadier moves" : "") };
   const why = `${GW[goal]}. ${days === 6 && exp === "new" && !preg ? "4 days is a better start than 6, so this uses Upper / Lower (add days later). " : ""}${preg && asked > days ? "It caps training at 4 days a week to leave room for rest. " : ""}It trains every muscle ${freq} a week in about ${p.minutes || 45} minutes, ${eq.size && !(eq.size === 1 && eq.has("home")) ? "using what you have " + (PLACE[p.location] || "") : "using only your bodyweight"}.${preg ? " Check with your doctor or midwife before starting, and stop if anything feels wrong (pain, dizziness, bleeding or shortness of breath)." : ""}`;
   return { name, why, w, loads: !!bw && w.some(x => x.xs.some(e => /^\d/.test(e[2]))) };
 }

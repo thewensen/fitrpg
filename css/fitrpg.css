@@ -301,3 +301,48 @@ html.cx body{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24p
 .exr:has(.ivhead){display:flex!important;flex-direction:column;align-items:stretch;gap:8px}
 .exr:has(.ivhead) .exn{width:auto}
 .exr:has(.ivhead) .exa{align-self:flex-end;order:-1;margin-bottom:-38px}
+
+/* Program page, simplified */
+.psec{margin:22px 4px 8px}.psec h2{margin:0;font:600 20px/1.2 var(--head,inherit);color:var(--text)}.psec p{margin:4px 0 0;font-size:13px;color:var(--text-2);line-height:1.4}
+.wcard{padding:0!important;overflow:hidden}
+.whead{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;cursor:pointer}
+.whead b{display:block;font:600 18px/1.2 var(--head,inherit);color:var(--text)}.whead span{font-size:12.5px;color:var(--text-2)}.whead i{font-style:normal;color:var(--text-2)}
+.wpeek{padding:0 18px 14px;margin-top:-6px;font-size:12.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wbody{padding:0 12px 12px}
+.xr{border-top:1px solid var(--sep)}.xr.ed{background:var(--pane-2);border-radius:12px;border-top-color:transparent;margin:4px 0}
+.xrh{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:11px 6px;cursor:pointer}
+.xrn{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--mono,monospace);color:var(--text-2);background:var(--pane-2)}
+.xr.ed .xrn{background:var(--tint);color:var(--on-tint,#000)}
+.xrh>div{flex:1;min-width:0}.xrh b{display:block;font-size:15px;color:var(--text)}.xrh span{font-size:12.5px;color:var(--text-2)}.xrh em{font-style:normal;color:var(--data)}
+.xrh>i{font-style:normal;font-size:12.5px;font-weight:600;color:var(--tint)}
+.xre{padding:0 10px 12px}
+.xrf{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;margin-bottom:8px}
+.xrf label,.xrss{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--text-2)}
+.xrf input,.xrss select{width:100%;box-sizing:border-box}
+.xrss{margin-bottom:8px}
+.xrnote{font-size:12.5px;color:var(--text-2);margin:2px 0 10px}
+.xra{display:flex;gap:6px;flex-wrap:wrap}.btn.danger,.linkb.danger{color:#e5484d!important}
+.xadd{all:unset;box-sizing:border-box;width:100%;margin-top:10px;padding:14px;border-radius:12px;border:1.5px dashed var(--edge);text-align:center;font-weight:600;color:var(--tint);cursor:pointer}
+.xadd:hover{border-color:var(--tint)}
+.wact{display:flex;gap:18px;justify-content:center;margin-top:12px}
+.pnew{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0}
+.rrow{display:grid;grid-template-columns:24px 1fr auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--sep)}.rrow:first-child{border-top:0}
+.rrow .rn b{display:block;font-size:15px}.rrow .nxt{font:600 10.5px var(--mono,monospace);letter-spacing:.08em;text-transform:uppercase;color:var(--tint)}
+.rrow .linkb{font-size:12px;padding:0}
+.rrow select{width:auto}.rbtn{display:flex;gap:2px}
+.dlc{display:flex!important;align-items:center;justify-content:space-between;gap:12px}.dlc b{display:block;font-size:15px}.dlc span{font-size:12.5px;color:var(--text-2);line-height:1.4}
+.xpick .pane{display:flex;flex-direction:column;max-height:88vh}
+.xps{width:100%;box-sizing:border-box;margin:12px 0 8px;font-size:16px}
+.xpf{margin-bottom:8px}.xpf .chipb.on{background:var(--tint);color:var(--on-tint,#000);border-color:var(--tint)}
+.xpl{overflow-y:auto;flex:1;min-height:200px;margin:0 -4px}
+.xpr{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 8px;border-radius:10px;cursor:pointer}
+.xpr:hover{background:var(--pane-2)}.xpr b{display:block;font-size:15px;color:var(--text)}.xpr span{font-size:12px;color:var(--text-2)}
+.xpr.in{opacity:.5}.xpr.new b{color:var(--tint)}
+@media (min-width:900px){.exinfo.xpick .pane{width:560px}}
+.rrow{grid-template-columns:22px minmax(0,1fr) 96px auto!important}
+.rrow .rn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rrow select{width:96px!important;padding-left:10px;padding-right:6px}
+.rrow .rn .linkb{display:block;text-align:left}
+.wact .linkb{white-space:nowrap}
+.pnew .btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:8px;padding-right:8px}
+.whead{padding-left:20px}

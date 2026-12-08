@@ -265,3 +265,7 @@ div.nwheel.static{display:grid;place-items:center;font-size:22px;color:var(--tex
 .wcol::before{display:block!important;top:32px!important;height:32px!important;left:6px!important;right:6px!important;border-radius:8px!important}
 .wi{height:32px!important;font-size:16px!important}
 .wi.on{font-size:20px!important}
+/* Wheels roll vertically only */
+.wheel{overflow-x:hidden!important;touch-action:pan-y!important;overscroll-behavior:contain!important}
+.wcol,.wheels{overflow:hidden;touch-action:pan-y}
+.wi{width:100%;box-sizing:border-box;white-space:nowrap}

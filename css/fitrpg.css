@@ -360,3 +360,8 @@ html[data-skin] .cal .ev,html[data-skin] .legend2 .ev{all:unset;box-sizing:borde
 html[data-skin] .cal .ev.run,html[data-skin] .legend2 .ev.run{background:var(--data);color:#0a0b0d}
 html[data-skin] .cal .ev.plan,html[data-skin] .legend2 .ev.plan{background:transparent!important;color:var(--text-2)!important;border:1px dashed var(--text-3)}
 html[data-skin] .cal .cd .dn{font-size:14px}
+/* Text on accent-filled elements always uses the theme's readable "on accent" colour (lime/yellow accents get dark text) */
+html.cx[data-skin] :is(.segb.on,.tabbar button.on,nav#nav button.on,nav#nav .tab.on,.seg button.on,.rseg button.on,.rc-seg button.on,.seg button.sel,.rseg button.sel,.tabs.kind button.on,.modeseg button.on){color:var(--on-fill)!important}
+html.cx[data-skin] :is(.ev:not(.plan),.msg.me,.badge){color:var(--on-tint)!important}
+html.cx[data-skin] .cal .ev.run{color:#0a0b0d!important}
+html.cx[data-skin] .chipb.on,html.cx[data-skin] .chip.on{color:var(--on-fill)!important}

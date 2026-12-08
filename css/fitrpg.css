@@ -275,4 +275,4 @@ html,body{overflow-x:hidden!important;overscroll-behavior-x:none}
 #v-train,.logger,.card{max-width:100%;min-width:0}
 /* Let Safari tint its toolbars with the theme: solid background colour on html and body */
 html,body{background-color:var(--bg)!important}
-html.cx body{background:var(--bg)!important}
+html.cx body{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px,var(--bg)!important;background-attachment:fixed!important}

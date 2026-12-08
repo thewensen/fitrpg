@@ -64,7 +64,7 @@ async function enter(user) {
   await store.start(user.id);
   try { const t = await store.db.doc("settings/theme").get(); if (t.exists && t.data().p) theme.apply(t.data()); } catch { }
   window.__ilUid = me.id; try { await (await import("./exinfo.js")).loadCustom(); } catch { }
-  train = await import("./train.js?v=41");
+  train = await import("./train.js?v=42");
   await train.mount($("#v-train"));
   if (store.count("program") === 0) return onboarding();
   afterSetup();
@@ -76,7 +76,7 @@ async function afterSetup(to) {
 }
 let ob = null;
 async function onboarding() {
-  ob = await import("./onboard.js?v=37");
+  ob = await import("./onboard.js?v=38");
   ["v-train", "v-program", "v-settings"].forEach(id => $("#" + id).hidden = true);
   let box = $("#v-onboard"); if (!box) { box = document.createElement("section"); box.id = "v-onboard"; main.append(box); }
   box.hidden = false; document.body.classList.remove("hasdock"); view = "onboard"; scrollTo(0, 0);

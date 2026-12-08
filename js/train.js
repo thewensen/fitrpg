@@ -31,9 +31,16 @@ const REST = ex => {
   if (g === "strength") s += comp ? 45 : 0; if (g === "fat") s = Math.round(s * .6 / 15) * 15; if (g === "preg") s = Math.max(90, s);
   return s;
 };
-const STEP = () => 5;
+// Weight jumps: owner keeps 5 kg; new users get jumps sized to the lift (dumbbells per hand)
+const STEP = ex => { if (!PROF || !ex) return 5; const n = String(ex); if (/dumbbell|goblet|lateral|curl|fly|raise|kettlebell/i.test(n)) return 2; if (/deadlift|squat|leg press|hip thrust|hack/i.test(n) && !/split|goblet|dumbbell/i.test(n)) return PROF.goal === "strength" && /deadlift/i.test(n) ? 5 : 2.5; return /bench|overhead|row|press|pulldown/i.test(n) ? 2.5 : 2.5; };
+// Bodyweight ladders: hit the top of the range on every set and you move to the next, harder move
+const LADDERS = [["Wall Push-Up", "Incline Push-Up", "Push-Up", "Decline Push-Up", "Archer Push-Up"], ["Doorframe Row", "Table Row", "Inverted Row", "Feet-Elevated Inverted Row"], ["Band-Assisted Pull-Up", "Pull-Up"], ["Bodyweight Squat", "Reverse Lunge", "Bulgarian Split Squat", "Assisted Pistol Squat"], ["Glute Bridge", "Single-Leg Glute Bridge", "Single-Leg Hip Thrust"], ["Slider Leg Curl", "Nordic Curl"], ["Pike Push-Up", "Elevated Pike Push-Up", "Wall Handstand Push-Up"], ["Bench Dip", "Dips"], ["Dead Bug", "Hanging Knee Raise", "Hanging Leg Raise"], ["Step-Up", "Bulgarian Split Squat"], ["Single-Leg Calf Raise"], ["Sissy Squat"]];
+const LADDER_SET = new Set(LADDERS.flat());
+const nextRung = ex => { for (const l of LADDERS) { const i = l.indexOf(ex); if (i >= 0 && i < l.length - 1) return l[i + 1]; } return null; };
+// Per-goal progression rules
+const GOALRULES = () => ({ muscle: { stall: 3, reset: .9 }, strength: { stall: 3, reset: .95 }, fat: { stall: 5, reset: .95 }, hybrid: { stall: 4, reset: .9 }, fit: { stall: 3, reset: .9 } }[PROF && PROF.goal] || { stall: 3, reset: .9 });
 Object.assign(MUSCLE, { "Dips": "Chest", "Chin-ups": "Back", "Hanging knee raise": "Abs", "Standing Smith overhead press": "Shoulders", "Smith squat": "Quads", "Cable pull-through": "Glutes", "Cable standing leg curl": "Hamstrings", "Cable rope hammer curl": "Biceps", "Cable rope pushdown": "Triceps", "Cable hip abduction": "Glutes", "Low-to-high cable fly": "Chest" });
-const BW = ex => !CARDIO(ex) && (/pull-up|chin-up|^dips$|knee raise/i.test(ex) || !!LIBB[ex]);
+const BW = ex => !CARDIO(ex) && (/pull-up|chin-up|^dips$|knee raise/i.test(ex) || !!LIBB[ex] || LADDER_SET.has(ex));
 const COMPOUND = ex => /squat|bench|press|pull-up|romanian|deadlift|row/i.test(ex) && !/triceps/i.test(ex);
 const muscleOf = ex => CARDIO(ex) ? "Cardio" : MUSCLE[ex] || LIBM[ex] || "Other";
 const e1 = s => s.bodyweight ? s.reps : s.load_kg * (1 + s.reps / 30);
@@ -85,7 +92,8 @@ function callOf(t, ex) {
   }[c] || ["", ""];
   return { c, badge: L[0], why: L[1] };
 }
-const topOf = t => { const m = String(t || "").match(/(\d+)\s*[–-]\s*(\d+)/); return m ? +m[2] : null; };
+const topOf = t => { const m = String(t || "").match(/(\d+)\s*[–-]\s*(\d+)/); if (m) return +m[2]; const f = String(t || "").match(/×\s*(\d+)\s*$/); return f ? +f[1] : null; };
+const lowOf = t => { const m = String(t || "").match(/(\d+)\s*[–-]\s*(\d+)/); if (m) return +m[1]; const f = String(t || "").match(/×\s*(\d+)\s*$/); return f ? +f[1] : null; };
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -426,18 +434,41 @@ async function finishSession() {
         else if (fin) { r.iv.wk = Math.min(r.iv.plan.length, (last.iv?.wk || r.iv.wk) + 1); r.call = "up"; r.note = "Up to week " + r.iv.wk; }
         else { r.call = "same"; r.note = "Repeat week " + r.iv.wk; }
         r.target = "1 × " + totalMin(r.iv); continue; }
-      if (CARDIO(r.exercise)) { const mins = done.reduce((t, x) => t + (x.minutes || x.reps || 0), 0), km = done.reduce((t, x) => t + (x.km || 0), 0); r.note = `Last: ${mins} min${km ? " · " + +km.toFixed(1) + " km" : ""}`; r.call = "cardio"; continue; }
-      const top = topOf(r.target), reps = done.map(x => x.reps);
-      if (BW(r.exercise)) { r.load = "BW"; const allTop = top && done.every(x => x.reps >= top); r.note = PROF && PROF.goal === "preg" ? "Same again: " + reps.join(" / ") : allTop ? "Up from " + Math.min(...reps) + " reps · add reps or a harder variation" : "Beat " + reps.join(" / "); r.call = PROF && PROF.goal === "preg" ? "hold" : allTop ? "up" : "same"; continue; }
+      if (CARDIO(r.exercise)) { const mins = done.reduce((t, x) => t + (x.minutes || x.reps || 0), 0), km = done.reduce((t, x) => t + (x.km || 0), 0); r.note = `Last: ${mins} min${km ? " · " + +km.toFixed(1) + " km" : ""}`; r.call = "cardio";
+        // Steady cardio progresses by time: hit the planned minutes and the next session adds 5 (up to 60)
+        const want = +((String(r.target || "").match(/×\s*(\d+)/) || [])[1] || 0);
+        if (PROF && PROF.goal !== "preg" && want && mins >= want && want < 60) { const nx = Math.min(60, want + 5); r.target = "1 × " + nx; r.note += ` · up to ${nx} min next`; r.call = "up"; }
+        continue; }
+      const top = topOf(r.target), lo = lowOf(r.target), reps = done.map(x => x.reps), preg = PROF && PROF.goal === "preg";
+      const rirs = done.map(x => x.rir).filter(x => x != null), rirAvg = rirs.length ? rirs.reduce((a, b) => a + b, 0) / rirs.length : null;
+      const allTop = top && done.every(x => x.reps >= top);
+      if (BW(r.exercise)) { r.load = "BW";
+        if (preg) { r.note = "Same again: " + reps.join(" / "); r.call = "hold"; continue; }
+        const nx = allTop && PROF && nextRung(r.exercise);
+        if (nx) { r.note = `Moved up from ${r.exercise} · start at the bottom of the range`; r.exercise = nx; r.call = "up"; r.miss = 0; r.last = null; continue; }
+        r.note = allTop ? "Up from " + Math.min(...reps) + " reps · add a rep per set" + (/pull-up|dips/i.test(r.exercise) ? " or add weight" : "") : "Beat " + reps.join(" / "); r.call = allTop ? "up" : "same"; continue; }
       const max = Math.max(...done.map(x => x.load_kg));
       if (isDeload(doc.date)) { r.note = "Deload done · back to " + (parseFloat(r.load) || max) + " kg next week"; r.call = "deload"; continue; }
-      // Stall check: no more weight, and no more total reps at that weight, three sessions running → drop 10% and build back up
+      if (preg) { r.load = max + sfx(r.load); r.note = "Hold steady at " + max + " kg · keep 2–3 reps in reserve"; r.call = "hold"; continue; }
+      const R = GOALRULES(), goal = PROF && PROF.goal, st = STEP(r.exercise);
+      // Stall check: no more weight, and no more total reps at that weight → after the goal's limit, reset lighter and build back up
       const tot = done.filter(x => x.load_kg === max).reduce((t, x) => t + x.reps, 0), prev = r.last || null;
       r.miss = prev && max <= prev.l && !(max === prev.l && tot > prev.r) ? (r.miss || 0) + 1 : 0; r.last = { l: max, r: tot };
-      if (r.miss >= 3 && !(PROF && PROF.goal === "preg")) { const dl = Math.max(STEP(), Math.round(max * .9 / 2.5) * 2.5); r.load = dl + sfx(r.load); r.note = `Stalled 3 sessions · reset to ${dl} kg and build back up`; r.call = "down"; r.miss = 0; r.last = null; continue; }
-      if (PROF && PROF.goal === "preg") { r.load = max + sfx(r.load); r.note = "Hold steady at " + max + " kg · keep 2–3 reps in reserve"; r.call = "hold"; }
-      else if (top && done.every(x => x.reps >= top)) { r.load = (max + STEP(r.exercise)) + sfx(r.load); r.note = "Up from " + max + " kg"; r.call = "up"; }
-      else { r.load = max + sfx(r.load); r.note = "Beat " + reps.join(" / "); r.call = "same"; }
+      if (r.miss >= R.stall) { const dl = Math.max(st, Math.round(max * R.reset / st) * st);
+        r.load = dl + sfx(r.load); r.call = "down"; r.miss = 0; r.last = null;
+        // Strength: a second stall on the same lift drops the reps too, so you can keep adding weight
+        if (goal === "strength" && r.resets >= 1 && /×\s*\d+\s*[–-]\s*\d+/.test(r.target) && lo > 2) { r.target = r.target.replace(/(\d+)\s*[–-]\s*(\d+)\s*$/, `${Math.max(2, lo - 2)}–${Math.max(3, top - 2)}`); r.note = `Stalled again · ${dl} kg with fewer reps (${r.target}) to keep adding weight`; r.resets = 0; }
+        else { r.note = `Stalled ${R.stall} sessions · reset to ${dl} kg and build back up`; r.resets = (r.resets || 0) + 1; }
+        continue; }
+      if (goal === "fat" && !allTop && prev && max === prev.l && tot >= prev.r * .95) { r.load = max + sfx(r.load); r.note = "Strength held in a deficit · that's a win. Same weight, beat " + reps.join(" / "); r.call = "same"; continue; }
+      if (allTop) {
+        // RIR: lots left in the tank → bigger jump; grinding (0 RIR) → smaller jump, or hold for run-and-lift legs
+        const legs = /squat|deadlift|lunge|leg|hip thrust|step-up|calf|hack/i.test(r.exercise);
+        if (goal === "hybrid" && legs && rirAvg != null && rirAvg < 1) { r.load = max + sfx(r.load); r.note = "Top reps but grinding · hold so your legs stay fresh for running"; r.call = "hold"; continue; }
+        const jump = rirAvg != null && rirAvg >= 3 ? st * 2 : rirAvg != null && rirAvg < 1 && st > 1.25 ? st / 2 : st;
+        r.load = (max + jump) + sfx(r.load); r.note = "Up from " + max + " kg" + (jump > st ? " · easy sets, bigger jump" : jump < st ? " · tough sets, small jump" : ""); r.call = "up"; continue; }
+      if (lo && rirAvg != null && rirAvg <= 0 && done.some(x => x.reps < lo)) { r.load = max + sfx(r.load); r.note = `Below ${lo} reps at 0 RIR · if it stays this hard, drop ${st} kg`; r.call = "same"; continue; }
+      r.load = max + sfx(r.load); r.note = "Beat " + reps.join(" / "); r.call = "same";
     }
     const nextName = ROT[(ROT.indexOf(doc.session) + 1) % ROT.length], base = new Date(doc.date + "T00:00:00");
     for (const r of rows) { r.next = r.session === nextName; if (r.session === doc.session) { const d = new Date(base); d.setDate(d.getDate() + 7); r.due = iso(d); } }

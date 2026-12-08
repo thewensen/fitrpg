@@ -165,6 +165,7 @@ const SPLITS = {
   "3x": ["Push / Pull / Legs (3 days)", ["Push", "Pull", "Legs"], [1, 3, 5]],
   4: ["Upper / Lower (4 days)", ["Upper A", "Lower A", "Upper B", "Lower B"], [1, 2, 4, 5]],
   5: ["Upper / Lower + Push / Pull / Legs (5 days)", ["Upper A", "Lower A", "Push", "Pull", "Legs"], [1, 2, 4, 5, 6]],
+  1: ["Full Body (1 day)", ["Full Body A"], [2]],
   6: ["Push / Pull / Legs (6 days)", ["Push", "Pull", "Legs", "Push B", "Pull B", "Legs B"], [1, 2, 3, 4, 5, 6]],
 };
 const PER = { 30: 4, 45: 5, 60: 6, 75: 7 };
@@ -172,6 +173,7 @@ const PER = { 30: 4, 45: 5, 60: 6, 75: 7 };
 // Not advised in pregnancy: heavy hinging, high-impact, crunch-type core and balance-heavy moves; lying flat on the back from the 2nd trimester
 const PREG_NO = /^(Deadlift|Trap Bar Deadlift|Barbell Squat|Hanging Leg Raise|Cable Crunch|Ab Wheel Rollout|Nordic Curl|Sissy Squat|Pull-Up|Burpee Intervals|Single-Leg Romanian Deadlift|Bulgarian Split Squat|Pike Push-Up|Decline Push-Up|Dips)$/;
 const SUPINE = /^(Bench Press|Dumbbell Bench Press|Dumbbell Floor Press|Hip Thrust|Dumbbell Hip Thrust|Single-Leg Glute Bridge|Dumbbell Pullover|Chest-Supported Dumbbell Row|Plank)$/;
+const HARD = /^(Pull-Up|Chin-Up|Dips|Pike Push-Up|Hanging Leg Raise|Ab Wheel Rollout|Sissy Squat|Single-Leg Romanian Deadlift|Bulgarian Split Squat|Inverted Row)$/;
 const LATE = /Lunge|Step-Up|Split Squat|^Push-Up$|^Diamond Push-Up$|^Table Row$/;
 /* ---------- pregnancy and postpartum: dedicated prenatal exercises ---------- */
 // t: which stages allow it (1, 2, 3 = trimesters, p = postpartum). Ordered best first.
@@ -224,11 +226,16 @@ export function recommend(p) {
   if ((p.goal || "") === "preg") return recommendPreg(p);
   const goal = p.goal || "muscle", preg = goal === "preg", tri = p.trimester;
   let days = Math.min(6, Math.max(2, p.days || 3)); const asked = days;
-  if (preg) days = Math.min(days, 4); const cardioDays = goal === "hybrid" ? Math.min(2, Math.max(0, asked - 2)) : 0; if (goal === "hybrid") days = Math.max(2, Math.min(4, asked - cardioDays));
   const exp = p.experience || "new", eq = new Set([...(p.equipment || []), ...(p.location === "home" ? ["home"] : [])]);
-  const key = preg || goal === "fit" ? (days >= 4 ? 4 : days === 3 ? 3 : 2) : days === 3 && exp !== "new" && goal !== "hybrid" ? "3x" : days === 6 && exp === "new" ? 4 : days;
+  // Cardio days: run-and-lift always gets at least one; overall fitness turns days 5–6 into cardio rather than more lifting
+  const cardioDays = goal === "hybrid" ? (asked >= 4 ? 2 : 1) : goal === "fit" && asked >= 5 ? asked - 4 : 0;
+  days = Math.max(1, asked - cardioDays);
+  const capped = days === 6 && exp === "new";
+  // 3 days is always full body: each muscle three times a week beats a once-a-week Push / Pull / Legs
+  const key = capped ? 4 : days;
   const [name, wos, wd] = SPLITS[key];
-  let per = PER[p.minutes] || 5; if (goal === "strength" || goal === "hybrid") per = Math.max(3, per - 1); if (preg) per = Math.min(per, 5);
+  // Session time: fill exercises until the chosen minutes are used (warm-up included), with rest sized to the goal
+  const budget = (+p.minutes || 45) - 6;
   const bw = p.weight_kg, sexF = p.sex === "f" ? .65 : p.sex === "x" ? .8 : 1, expF = { new: 1, mid: 1.35, adv: 1.7 }[exp];
   const ageF = !p.age ? 1 : p.age >= 65 ? .75 : p.age >= 55 ? .85 : p.age >= 45 ? .93 : p.age < 18 ? .85 : 1;
   const goalF = { strength: 1.1, fat: .9, fit: .9, hybrid: .95, preg: .6 }[goal] || 1;
@@ -238,10 +245,12 @@ export function recommend(p) {
     if (c.kind === "f") return goal === "fat" ? "6 × 30s on / 30s off" : "5 × 20s on / 40s off";
     if (c.kind === "t") return preg ? "3 × 20–30" : "3 × 30–60";
     if (preg) return c.kind === "a" || c.kind === "b" ? "2 × 12–15" : "3 × 10–12";
-    if (c.kind === "b") return goal === "fat" ? "3 × 12–20" : exp === "new" ? "3 × 6–12" : "3 × 8–15";
+    if (c.kind === "b") { if (/Nordic/.test(c.n)) return "3 × 3–6";
+      if (HARD.test(c.n)) return goal === "strength" ? "4 × 4–8" : exp === "new" ? "3 × 3–8" : goal === "fat" ? "3 × 6–12" : "3 × 5–10";
+      return goal === "strength" ? "3 × 8–12" : goal === "fat" ? "3 × 12–20" : exp === "new" ? "3 × 6–12" : "3 × 8–15"; }
     if (c.kind === "c") {
       if (goal === "strength") return first && c.need.includes("bb") ? (exp === "new" ? "3 × 5" : "5 × 3–5") : first ? "4 × 5–8" : slot === "dead" ? "3 × 3–5" : "3 × 4–6";
-      if (goal === "fat" || goal === "fit") return first ? "3 × 8–12" : "3 × 10–12";
+      if (goal === "fat" || goal === "fit") return slot === "dead" ? "3 × 5–8" : first ? "3 × 8–12" : "3 × 10–12";
       if (goal === "hybrid") return slot === "dead" ? "3 × 3–5" : "3 × 5–8";
       if (slot === "dead") return exp === "new" ? "2 × 5–8" : "3 × 3–6";
       if (exp === "adv" && first) return "4 × 4–6";
@@ -262,26 +271,36 @@ export function recommend(p) {
   const order = n => { const base = TPL[n]; if (!FOC) return base; const hit = base.filter(x => FOC.includes(x.split(":")[0]) || FOC.includes(x)); if (!hit.length) return base; const extra = FOC.find(x => !base.includes(x)); const f = [...hit, ...(extra ? [extra] : [])], at = /arms|shoulders/.test(p.focus) ? 2 : 1, head = base.slice(0, at).filter(x => !f.includes(x)); // small muscles go after the first two big lifts
     return [...head, ...f, ...base.filter(x => !f.includes(x) && !head.includes(x))]; };
   const isFoc = s => FOC && FOC.some(f => f.split(":")[0] === s.split(":")[0]);
+  // Minutes per exercise: sets × (work + rest). Rest: strength compounds ~3 min, muscle 2, fat-loss 1, accessories 1–1.5
+  const restOf = c => c.kind === "c" ? ({ strength: 3, muscle: 2.25, hybrid: 2, fit: 1.75, fat: 1.25 }[goal] || 2) : c.kind === "t" ? 1 : ({ strength: 1.5, fat: .9 }[goal] || 1.25);
+  const mins = (c, tg) => c.kind === "f" ? 7 : (+(String(tg).match(/^(\d+)/) || [])[1] || 3) * (restOf(c) + .75) + (c.kind === "c" ? 1.5 : .5);
+  const finCost = goal === "fat" ? 7 : 0, room = budget - finCost;
   const w = wos.map((n, i) => {
-    const used = new Set(), xs = [];
+    const used = new Set(), xs = []; let spent = 0;
     for (const s of order(n)) {
-      if (xs.length >= per) break;
       const [slot, alt] = s.split(":"); let opts = SLOTS[slot].filter(has).filter(c => !used.has(c.n));
+      if (goal === "strength") opts = opts.filter(c => c.n !== "Sissy Squat");
       if (slot === "vpull" && exp === "new") opts = [...opts.filter(c => c.kind !== "b"), ...opts.filter(c => c.kind === "b")]; // pulldown before pull-ups for beginners
       const c = opts[+alt || 0] || opts[0]; if (!c) continue;
       let tg = target(c, slot, xs.length === 0); if (isFoc(s) && c.kind !== "t") tg = tg.replace(/^(\d+)/, m => String(Math.min(5, +m + 1)));
-      used.add(c.n); xs.push([c.n, tg, load(c)]);
+      if (spent + mins(c, tg) > room) { const two = tg.replace(/^\d+/, "2"); if (spent + mins(c, two) <= room || xs.length < 3) tg = two; else continue; }
+      used.add(c.n); xs.push([c.n, tg, load(c), c]); spent += mins(c, tg);
     }
-    if (goal === "fat") { const f = SLOTS.fin.filter(has)[0]; if (f) { if (xs.length >= per) xs.pop(); xs.push([f.n, target(f), ""]); } }
+    // Time left over (few exercises fit the equipment): add sets, main lifts first, up to 5 each
+    for (let k = 0; k < 12 && spent < room * .8; k++) { const e = xs.find(e => +e[1][0] < 5 && spent + mins(e[3], "1") <= room && e[3].kind !== "t" && !/Deadlift$/.test(e[0])); if (!e) break; spent -= mins(e[3], e[1]); e[1] = e[1].replace(/^\d+/, m => +m + 1); spent += mins(e[3], e[1]); }
+    xs.forEach(e => e.length = 3);
+    if (goal === "fat") { const f = SLOTS.fin.filter(has)[0]; if (f) { xs.push([f.n, target(f), ""]); } }
     return { n, d: wd[i], xs };
   });
   const PLACE = { gym: "at the gym", homegym: "in your home gym", street: "at the street gym", home: "at home" };
-  const freq = /Full Body/.test(name) ? ({ 2: "twice", 3: "three times" }[days]) : key === "3x" ? "once" : "twice";
-  const GW = { muscle: "To build muscle, sets sit in the 6–15 rep range where growth happens" + (FOC ? `, and your ${p.focus} get priority: trained early in the session with an extra exercise and an extra set` : ""), strength: "To get stronger, the big lifts come first with heavy, low-rep sets and fewer extras", fat: "To lose fat while keeping muscle, sets run a little higher in reps and each session ends with a short conditioning finisher", fit: "For overall fitness, this keeps sessions balanced and moderate", hybrid: `To run and lift, this keeps lifting to ${days} days with lower volume so your legs stay fresh for running${asked > days ? " on the other days" : ""}`, preg: "For pregnancy, loads are kept light (stop with 2–3 reps still in the tank), heavy hinging, crunches and high-impact moves are left out" + (tri === "2" || tri === "3" ? ", nothing has you lying flat on your back" : "") + (tri === "3" ? ", and lunges are swapped for steadier moves" : "") };
-  const why = `${GW[goal]}. ${days === 6 && exp === "new" && !preg ? "4 days is a better start than 6, so this uses Upper / Lower (add days later). " : ""}${preg && asked > days ? "It caps training at 4 days a week to leave room for rest. " : ""}It trains every muscle ${freq} a week in about ${p.minutes || 45} minutes, ${eq.size && !(eq.size === 1 && eq.has("home")) ? "using what you have " + (PLACE[p.location] || "") : "using only your bodyweight"}.${p.age >= 50 && !preg ? " Starting weights are set a little lighter for your age; spend an extra few minutes warming up." : ""}${p.age && p.age < 18 ? " Starting weights are kept light: focus on technique before load, ideally with a coach." : ""}${preg ? " Check with your doctor or midwife before starting, and stop if anything feels wrong (pain, dizziness, bleeding or shortness of breath)." : ""}`;
+  const freq = /Full Body/.test(name) ? ({ 1: "once", 2: "twice", 3: "three times" }[key]) : "twice";
+  const dayNote = capped ? "4 days is a better start than 6, so this uses Upper / Lower (add days later). " : cardioDays ? `Of your ${asked} days, ${days === 1 ? "1 is" : days + " are"} lifting and ${cardioDays} ${cardioDays === 1 ? "is" : "are"} cardio${goal === "fit" ? ": past 4 lifting days, cardio does more for overall fitness than extra lifting" : ""}. ` : "";
+  const GW = { muscle: "To build muscle, sets sit in the 6–15 rep range where growth happens" + (FOC ? `, and your ${p.focus} get priority: trained early in the session with an extra exercise and an extra set` : ""), strength: "To get stronger, the big lifts come first with heavy, low-rep sets, longer rests and fewer extras", fat: "To lose fat while keeping muscle, sets run a little higher in reps and each session ends with a short conditioning finisher", fit: "For overall fitness, this keeps sessions balanced and moderate" + (cardioDays ? ", with cardio days that build up 5 minutes at a time" : ""), hybrid: `To run and lift, lifting stays at moderate reps and lower volume so your legs stay fresh for running, and runs build up 5 minutes at a time`, preg: "For pregnancy, loads are kept light (stop with 2–3 reps still in the tank), heavy hinging, crunches and high-impact moves are left out" + (tri === "2" || tri === "3" ? ", nothing has you lying flat on your back" : "") + (tri === "3" ? ", and lunges are swapped for steadier moves" : "") };
+  const why = `${GW[goal]}. ${dayNote}${preg && asked > days ? "It caps training at 4 days a week to leave room for rest. " : ""}It trains every muscle ${freq} a week in about ${p.minutes || 45} minutes, ${eq.size && !(eq.size === 1 && eq.has("home")) ? "using what you have " + (PLACE[p.location] || "") : "using only your bodyweight"}.${p.age >= 50 && !preg ? " Starting weights are set a little lighter for your age; spend an extra few minutes warming up." : ""}${p.age && p.age < 18 ? " Starting weights are kept light: focus on technique before load, ideally with a coach." : ""}${preg ? " Check with your doctor or midwife before starting, and stop if anything feels wrong (pain, dizziness, bleeding or shortness of breath)." : ""}`;
   // Run-and-lift: cardio sessions on the days lifting leaves free
-  if (cardioDays) { const used = new Set(w.map(x => x.d)), free = [3, 6, 0, 2, 4, 1, 5].filter(d => !used.has(d)), mins = PER[p.minutes] ? Math.min(45, p.minutes) : 30;
-    const C = [["Easy Run", [["Running", `1 × ${Math.max(20, mins)}`, ""]]], ["Intervals", [(() => { const iv = ivFresh(exp === "new" ? "c25k" : "tenk"); return ["Interval Run", "1 × " + ivMin(iv), "", iv]; })()]]];
+  if (cardioDays) { const used = new Set(w.map(x => x.d)), free = [3, 6, 0, 2, 4, 1, 5].filter(d => !used.has(d)), m = Math.max(20, Math.min(40, (+p.minutes || 45) - 15)), run = !(goal === "fit" && p.location === "gym");
+    const easy = run ? ["Easy Run", [["Running", "1 × " + m, ""]]] : ["Easy Cardio", [["Rowing Machine", "1 × " + m, ""]]];
+    const C = goal === "hybrid" ? [easy, ["Intervals", [(() => { const iv = ivFresh(exp === "new" ? "c25k" : "tenk"); return ["Interval Run", "1 × " + ivMin(iv), "", iv]; })()]]] : [easy, [easy[0] + " 2", easy[1]]];
     C.slice(0, cardioDays).forEach(([n, xs], i) => w.push({ n, d: free[i], xs })); }
   return { name: name + (cardioDays ? ` + ${cardioDays} cardio` : ""), why, w, loads: !!bw && w.some(x => x.xs.some(e => /^\d/.test(e[2]))) };
 }

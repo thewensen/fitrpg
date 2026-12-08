@@ -671,9 +671,9 @@ function vProgress() {
     const all = allLifts(), dormant = all.filter(([ex]) => !inPlan.has(ex) && series(ex).slice(-1)[0][0] < cut), lifts = all.filter(l => !dormant.includes(l));
     const liftCard = ([ex, n, grp], ix, arr) => {
       const hdr = "";
-      const s = series(ex), last = s[s.length - 1][1], d = last - s[0][1], bw = BW(ex), acc = grp === "Accessories", open = P2.lopen[ex];
-      let right; if (acc) { const f = bestSetOn(ex, s[0][0]), l = bestSetOn(ex, s[s.length - 1][0]), dl = l.load_kg - f.load_kg, dr = l.reps - f.reps; right = `<b>${l.load_kg} kg × ${l.reps}</b><span class="delta${dl < 0 || (!dl && dr < 0) ? " neg" : ""}">${dl ? (dl > 0 ? "+" : "") + dl + " kg" : (dr >= 0 ? "+" : "") + dr + " reps"}</span>`; }
-      else right = `<b>${Math.round(last)}${bw ? " reps" : " kg"}</b><span class="delta${d < 0 ? " neg" : ""}">${d >= 0 ? "+" : ""}${Math.round(d)}</span>`;
+      const s = series(ex), last = s[s.length - 1][1], prevS = s.length > 1 ? s[s.length - 2] : s[0], d = last - prevS[1], bw = BW(ex), acc = grp === "Accessories", open = P2.lopen[ex];
+      let right; if (acc) { const f = bestSetOn(ex, prevS[0]), l = bestSetOn(ex, s[s.length - 1][0]), dl = l.load_kg - f.load_kg, dr = l.reps - f.reps; right = `<b>${l.load_kg} kg × ${l.reps}</b><span class="delta${dl < 0 || (!dl && dr < 0) ? " neg" : ""}">${s.length < 2 ? "first" : (dl ? (dl > 0 ? "+" : "") + dl + " kg" : (dr >= 0 ? "+" : "") + dr + " reps") + " vs last"}</span>`; }
+      else right = `<b>${Math.round(last)}${bw ? " reps" : " kg"}</b><span class="delta${d < 0 ? " neg" : ""}">${s.length < 2 ? "first" : (d >= 0 ? "+" : "") + Math.round(d) + " vs last"}</span>`;
       const hist = open ? D.sessions.filter(x => (x.sets || []).some(z => z.exercise === ex && !z.skipped)).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 6) : [];
       return (arr ? hdr : "") + `<div class="card lcard2"><button class="lifthead" data-tr="lopen" data-k="${esc(ex)}" aria-expanded="${!!open}"><span class="ln2">${esc(n)}</span>${spark(s)}<span class="lr">${right}</span></button>
         ${open ? lineChart(s) + trailHTML(ex) + hist.map(x => `<div class="hrow"><span>${x.date.slice(5)} · ${esc(x.session)}</span><span>${x.sets.filter(z => z.exercise === ex && !z.skipped).map(z => (z.bodyweight ? "BW" : z.load_kg) + "×" + z.reps).join(", ")}</span></div>`).join("") : ""}</div>`;

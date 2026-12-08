@@ -63,7 +63,7 @@ async function enter(user) {
   document.body.classList.add("hasdock");
   await store.start(user.id);
   try { const t = await store.db.doc("settings/theme").get(); if (t.exists && t.data().p) theme.apply(t.data()); } catch { }
-  train = await import("./train.js?v=17");
+  window.__ilUid = me.id; train = await import("./train.js?v=19");
   await train.mount($("#v-train"));
   if (store.count("program") === 0) return onboarding();
   afterSetup();
@@ -96,6 +96,7 @@ function settings() {
     <div class="acts"><button class="btn" data-a="sync">Sync now</button></div></div>
   <div class="card"><h2><span>Theme</span></h2><div class="note small">Pick the profile that fits how you train, then fine-tune the three colours if you like.</div><div id="tpick">${theme.pickerHTML()}</div></div>
   <div class="card"><h2><span>Account</span></h2><div class="acts"><button class="btn" data-a="tour">Take the tour</button><button class="btn" data-a="onboard">Redo setup questions</button><button class="btn" data-a="signout">Sign out</button></div></div>
+  <div class="card"><h2><span>Your data</span></h2><div class="note small">Download everything you've logged, or delete your account and all its data for good.</div><div class="acts"><button class="btn" data-a="export">Export my data</button><button class="btn danger" data-a="delacct">Delete account</button></div></div>
   <div class="note small" style="text-align:center;margin:18px 0 120px">Your training log is private to your account (Supabase, Sydney).</div>`;
 }
 document.addEventListener("click", async e => {
@@ -106,6 +107,8 @@ document.addEventListener("click", async e => {
     if (k === "sync") { await store.syncNow(); toast("Synced"); }
     if (k === "onboard") { onboarding(); return; }
     if (k === "tour") { view = "train"; show(); (await import("./tour.js?v=14")).start(me.id); }
+    if (k === "export") { const j = await store.exportAll(), a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(j, null, 2)], { type: "application/json" })); a.download = "iron-ledger-" + new Date().toISOString().slice(0, 10) + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast("Exported"); return; }
+    if (k === "delacct") { if (prompt("This permanently deletes your account and every session, run and setting. Type DELETE to confirm.") !== "DELETE") return; try { await store.deleteAccount(); location.reload(); } catch (err) { toast("Couldn't delete: " + (err.message || err)); } return; }
     if (k === "signout") { await store.syncNow().catch(() => { }); store.clearLocal(); await store.auth.signOut(); location.reload(); }
     return;
   }

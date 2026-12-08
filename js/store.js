@@ -91,3 +91,15 @@ export const db = {
     };
   },
 };
+
+/* ---------- your data: export and delete ---------- */
+export async function exportAll() {
+  await syncNow().catch(() => { });
+  const out = {}; for (const [k, v] of Object.entries(S.docs)) out[k] = v.d;
+  return { app: "Iron Ledger", exported: new Date().toISOString(), docs: out };
+}
+// Deletes every row and the login itself (server function public.delete_me runs as the signed-in user only)
+export async function deleteAccount() {
+  const { error } = await sb.rpc("delete_me"); if (error) throw error;
+  clearLocal(); try { await sb.auth.signOut(); } catch { }
+}

@@ -11,7 +11,9 @@ function applyRoutine(r) { if (!r || !Array.isArray(r.rot) || !r.rot.length) ret
 const RUN_DAYS = [3, 6];
 const PLAN = { 1: [8, 60, 120], 2: [6, 120, 120], 3: [5, 180, 120], 4: [4, 240, 120], 5: [3, 360, 120], 6: [3, 360, 120], 7: [2, 600, 120], 8: [1, 1200, 0] };
 const MUSCLE = { "Barbell squat": "Quads", "Romanian deadlift": "Hamstrings", "Smith standing calf raise": "Calves", "Cable crunch": "Abs", "Overhead cable triceps extension": "Triceps", "Bayesian cable curl": "Biceps", "Barbell bench press": "Chest", "Incline barbell bench press": "Chest", "Pull-ups": "Back", "Overhead press": "Shoulders", "Single-arm cable row": "Back", "Seated cable row": "Back", "Cable lateral raise": "Side delts", "Cable reverse fly": "Rear delts", "Cable crossover fly": "Chest", "Conventional deadlift": "Hamstrings" };
-const LIFTS = ["Barbell squat", "Barbell bench press", "Incline barbell bench press", "Overhead press", "Romanian deadlift", "Pull-ups"];
+const LIFTS0 = ["Barbell squat", "Barbell bench press", "Incline barbell bench press", "Overhead press", "Romanian deadlift", "Pull-ups"], LIFTS = [...LIFTS0];
+// Main lifts: the owner's fixed list, or the compound lifts in the user's own program
+function setLifts() { LIFTS.length = 0; if (!PROF) return LIFTS.push(...LIFTS0); const rows = (D.targets && D.targets.rows) || []; LIFTS.push(...[...new Set(rows.sort((a, b) => (a.order || 0) - (b.order || 0)).map(r => r.exercise))].filter(e => COMPOUND(e)).slice(0, 6)); }
 const LIBM = {}, LIBB = {}; EXLIB.forEach(x => { LIBM[x[0]] = x[1]; if (x[2] === "Bodyweight") LIBB[x[0]] = 1; });
 const MYGYM = ["Barbell", "Cable", "Bodyweight", "Machine", "Dumbbell", "EZ bar", "Other"];
 const REST = ex => /squat|bench/i.test(ex) ? 180 : /overhead press|pull-up/i.test(ex) ? 150 : /romanian|row|deadlift/i.test(ex) ? 120 : 90;
@@ -23,7 +25,13 @@ const muscleOf = ex => MUSCLE[ex] || LIBM[ex] || "Other";
 const e1 = s => s.bodyweight ? s.reps : s.load_kg * (1 + s.reps / 30);
 const iso = d => { const z = new Date(d); z.setMinutes(z.getMinutes() - z.getTimezoneOffset()); return z.toISOString().slice(0, 10); };
 const today = () => iso(new Date());
-const weekOf = ds => Math.floor((new Date(ds + "T00:00:00") - MESO_START) / 864e5 / 7) + 1;
+// Profile from onboarding. Users with one get a plan built from their own answers; the original owner (no profile) keeps his 26-week program setup.
+let PROF = null;
+const GEN = () => !!PROF;
+const RUNNER = () => !GEN() || PROF.goal === "hybrid" || D.runs.length > 0;
+const startDate = () => { const f = D.sessions.map(x => x.date).sort()[0]; return new Date((f || (PROF && PROF.updated || "").slice(0, 10) || today()) + "T00:00:00"); };
+const mondayStart = d => { const z = new Date(d); z.setDate(z.getDate() - ((z.getDay() + 6) % 7)); return z; };
+const weekOf = ds => Math.floor((new Date(ds + "T00:00:00") - (GEN() ? mondayStart(startDate()) : MESO_START)) / 864e5 / 7) + 1;
 const mondayOf = ds => { const d = new Date(ds + "T00:00:00"); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return iso(d); };
 const sid = (date, s) => date + "_" + s.replace(/\s+/g, "");
 const parseLoad = t => { const m = String(t || "").match(/[\d.]+/); return m ? +m[0] : 0; };
@@ -53,7 +61,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const D = { sessions: [], runs: [], targets: null, ready: false, err: null };
 const ui = { view: "today", ex: null, exClosed: false, reps: "", load: 0, rir: null, override: null, liftDay: null, forceRun: null, ssPick: false, picker: null, repsOther: false };
 let el = null, db = null, subscribed = false;
-const CK = "bos-cache-train";
+const CK = "il-cache-train-" + (window.__ilUid || "");
 try { const c = JSON.parse(localStorage.getItem(CK) || "null"); if (c) Object.assign(D, c, { ready: true }); } catch { }
 const cache = () => { try { localStorage.setItem(CK, JSON.stringify({ sessions: D.sessions, runs: D.runs, targets: D.targets })); } catch { } };
 
@@ -65,11 +73,12 @@ async function subscribe() {
   const got = { s: 0, t: 0, r: 0 }, done = () => { if (got.s && got.t && got.r) { D.ready = true; cache(); } render(); };
   db.collection("sessions").onSnapshot(q => { D.sessions = clone(q.docs.map(d => d.data()).filter(Boolean)); got.s = 1; done(); }, e => { D.err = "Couldn't load sessions (" + (e.code || "error") + ")."; render(); });
   db.collection("runs").onSnapshot(q => { D.runs = clone(q.docs.map(d => d.data()).filter(Boolean)).filter((r, i, a) => a.findIndex(x => x.date === r.date && x.plan_week === r.plan_week && x.session === r.session && x.source === r.source) === i); got.r = 1; done(); }, () => { got.r = 1; done(); });
+  db.doc("settings/profile").onSnapshot(d => { PROF = d.exists ? d.data() : null; setLifts(); if (D.ready) render(); }, () => { });
   db.doc("program/routine").onSnapshot(d => { if (d.exists) { applyRoutine(d.data()); if (D.ready) render(); } }, () => { });
-  db.doc("program/targets").onSnapshot(d => { D.targets = d.exists ? clone(d.data()) : { rows: [] }; got.t = 1; done(); }, () => { got.t = 1; done(); });
+  db.doc("program/targets").onSnapshot(d => { D.targets = d.exists ? clone(d.data()) : { rows: [] }; setLifts(); got.t = 1; done(); }, () => { got.t = 1; done(); });
 }
 const nextSession = () => ((D.targets?.rows || []).find(r => r.next) || {}).session || ROT[0] || "Upper A";
-const isDeload = (d = today()) => (d >= "2026-11-30" && d <= "2026-12-06") || (d >= "2027-01-11" && d <= "2027-01-17");
+const isDeload = (d = today()) => !GEN() && (d >= "2026-11-30" && d <= "2026-12-06") || (d >= "2027-01-11" && d <= "2027-01-17");
 const targetsFor = s => (D.targets?.rows || []).filter(r => r.session === s).sort((a, b) => a.order - b.order)
   .map(r => isDeload() ? { ...r, target: String(r.target || "").replace(/^\s*\d+\s*×/, "2 ×"), note: "Deload · same load, stop ~3 reps short" } : r);
 const curName = () => ui.override || nextSession();
@@ -98,7 +107,7 @@ function weekStats(m) {
   const { prs } = prsFor(), ss = D.sessions.filter(s => mondayOf(s.date) === m);
   const lifts = new Set(ss.filter(s => ROT.includes(s.session) && (s.sets || []).some(x => !x.skipped)).map(s => s.session)).size;
   const runs = D.runs.filter(r => mondayOf(r.date) === m).length, wp = [...prs].filter(k => mondayOf(k.slice(0, 10)) === m).length;
-  let comp = 0, hard = 0; for (const s of ss) for (const x of s.sets || []) if (!x.skipped && COMPOUND(x.exercise)) { comp++; if (x.rir != null && x.rir <= 2) hard++; }
+  let comp = 0, hard = 0, all = 0, easy = 0; for (const s of ss) for (const x of s.sets || []) if (!x.skipped) { all++; if (x.rir != null && x.rir >= 2) easy++; if (COMPOUND(x.exercise)) { comp++; if (x.rir != null && x.rir <= 2) hard++; } }
   let beats = 0; const mainPR = [...prs].some(k => mondayOf(k.slice(0, 10)) === m && LIFTS.some(e => k.includes("|" + e + "|")));
   for (const s of ss) {
     if (!ROT.includes(s.session)) continue;
@@ -109,16 +118,23 @@ function weekStats(m) {
       if (la > lb || (la === lb && ra > rb)) beats++;
     }
   }
-  return { lifts, runs, prs: wp, comp, hard, beats, mainPR };
+  return { lifts, runs, prs: wp, comp, hard, all, easy, beats, mainPR };
 }
-const quests = w => [["Beat the logbook on 6 exercises", "More weight, or more total reps at the same weight, than last time", w.beats, 6],
+const questsGen = w => { const main = LIFTS.slice(0, 4).join(", ") || "your main lifts", q = [["Beat the logbook on " + Math.min(6, Math.max(3, ROT.length * 2)) + " exercises", "More weight, or more total reps at the same weight, than last time", w.beats, Math.min(6, Math.max(3, ROT.length * 2))],
+  ["Set a PR on a main lift", main, w.mainPR ? 1 : 0, 1],
+  [PROF.goal === "preg" ? "Keep every set comfortable" : "Push every compound set hard", PROF.goal === "preg" ? "Finish with 2–3 reps in reserve" : "Finish at 0–2 reps in reserve", PROF.goal === "preg" ? w.easy : w.hard, Math.max(PROF.goal === "preg" ? w.all : w.comp, PROF.goal === "preg" ? 1 : 6)],
+  [`Complete all ${ROT.length} sessions`, ROT.join(", "), w.lifts, ROT.length]];
+  if (RUNNER() && PROF.goal === "hybrid") q.push(["Complete this week's 2 runs", "Run/walk plan · " + runDays().map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(" + "), w.runs, 2]);
+  return q; };
+const quests = w => GEN() ? questsGen(w) : [["Beat the logbook on 6 exercises", "More weight, or more total reps at the same weight, than last time", w.beats, 6],
   ["Set a PR on a main lift", "Squat, bench, OHP, RDL or pull-ups", w.mainPR ? 1 : 0, 1],
   ["Push every compound set hard", "Finish at 0–2 reps in reserve", w.hard, Math.max(w.comp, 12)],
   ["Complete all 4 lifting sessions", "Upper A, Lower B, Upper B, Lower A", w.lifts, 4],
   ["Complete this week's 2 runs", "Full run/walk plan, Wed + Sat", w.runs, 2]];
 function nextRun() { const rs = [...D.runs].filter(r => r.plan_week).sort((a, b) => a.date < b.date ? -1 : 1), l = rs[rs.length - 1]; if (!l) return { w: 1, s: 1 }; const w = +l.plan_week || 1, s = +l.session || 1; return s >= 2 ? { w: Math.min(8, w + 1), s: 1 } : { w, s: 2 }; }
-const isRunDay = () => RUN_DAYS.includes(new Date().getDay());
-function nextRunDay() { const d = new Date(today() + "T00:00:00"); for (let i = 1; i < 8; i++) { d.setDate(d.getDate() + 1); if (RUN_DAYS.includes(d.getDay())) return d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }); } return ""; }
+function runDays() { if (!GEN()) return RUN_DAYS; const used = new Set(Object.values(DAYS)); return [3, 6, 0, 2, 4, 1, 5].filter(d => !used.has(d)).slice(0, 2); }
+const isRunDay = () => RUNNER() && runDays().includes(new Date().getDay());
+function nextRunDay() { const d = new Date(today() + "T00:00:00"); for (let i = 1; i < 8; i++) { d.setDate(d.getDate() + 1); if (runDays().includes(d.getDay())) return d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }); } return ""; }
 export const summary = () => ({ due: !isRunDay() && !curDoc().done && D.ready && D.targets ? 1 : 0, name: nextSession() });
 
 
@@ -156,7 +172,7 @@ function trophies(baseXP){
   const rirSets=sets.filter(x=>x.rir!=null).length;
   const calf=sets.filter(x=>/calf/i.test(x.exercise)).length;
   const exs=new Set(sets.map(x=>x.exercise)).size;
-  const bosses=[["Overhead press",x=>x.load_kg>=30&&x.reps>=10],["Barbell bench press",x=>x.load_kg>=60&&x.reps>=8],["Pull-ups",x=>x.reps>=10]].filter(([e,f])=>sets.some(x=>x.exercise===e&&f(x))).length;
+  const bosses=(GEN()?genBosses(sets).map(([,e,f])=>[e,f]):[["Overhead press",x=>x.load_kg>=30&&x.reps>=10],["Barbell bench press",x=>x.load_kg>=60&&x.reps>=8],["Pull-ups",x=>x.reps>=10]]).filter(([e,f])=>sets.some(x=>x.exercise===e&&f(x))).length;
   let lv=0;const xpv=baseXP??0;while(xpv>=75*(lv+1)*(lv+2))lv++;lv++;
   const T=[
    ["first","First Rep","Log your first session",sessions.length,[1,1,1],"sessions",1],
@@ -295,8 +311,15 @@ function trophyGrid() {
     <div class="tgrid">${ts.map(t => `<button class="trophy ${t.tier ? "" : "off"}" data-tr="trophy" data-id="${t.id}">${medalSVG(t.tier, t.id)}<span class="tn">${esc(t.name)}</span><span class="tt" style="color:${t.tier ? tcol(TCOL[t.tier]) : "var(--text-2)"}">${t.single ? (t.tier ? "Earned" : "Locked") : TIERS[t.tier]} · ${Math.round(t.done * 100)}%</span></button>`).join("")}</div></div>`;
 }
 function trophyToast(id) { const t = trophies(xp().total).find(x => x.id === id); if (t) toast(`${t.name}: ${t.desc}. ${t.single ? (t.tier ? "Earned." : "Not yet.") : `${t.val} ${t.unit}. ${t.next ? `${TIERS[t.tier + 1]} at ${t.next}` : "Maxed out"}`}`); }
+function genBosses(sets) { return LIFTS.map(ex => { const xs = sets.filter(s => s.exercise === ex && !s.skipped && !BW(ex) && s.load_kg > 0); if (!xs.length) return null; const first = xs.sort((a, b) => (a.date || "") < (b.date || "") ? -1 : 1).slice(0, 3); const base = Math.max(...first.map(x => x.load_kg)); const tgt = Math.round(base * 1.1 / 2.5) * 2.5 || base + 2.5; return [`${ex} ${tgt} kg × 5`, ex, x => x.load_kg >= tgt && x.reps >= 5]; }).filter(Boolean).slice(0, 3); }
 function bossCard() {
-  const sets = allSets(), boss = [["OHP 30 kg × 10", "Overhead press", x => x.load_kg >= 30 && x.reps >= 10], ["Bench 60 kg × 8", "Barbell bench press", x => x.load_kg >= 60 && x.reps >= 8], ["10 strict pull-ups", "Pull-ups", x => x.reps >= 10]];
+  const sets = allSets();
+  if (GEN()) { // bosses: beat your current best on your top 3 main lifts by about 10%
+    const bests = genBosses(sets);
+    if (!bests.length) return `<div class="card"><h2><span>Bosses</span></h2><div class="note">Log your main lifts and your first bosses appear: beat your starting weight by 10% for 5 reps.</div></div>`;
+    return `<div class="card"><h2><span>Bosses</span></h2>${bests.map(([n, ex, f]) => { const beat = sets.some(s => s.exercise === ex && f(s)); return `<div class="row"><div class="l"><b>${esc(n)}</b></div><div class="r ${beat ? "ok" : ""}">${beat ? "Defeated" : "Not yet"}</div></div>`; }).join("")}</div>`;
+  }
+  const boss = [["OHP 30 kg × 10", "Overhead press", x => x.load_kg >= 30 && x.reps >= 10], ["Bench 60 kg × 8", "Barbell bench press", x => x.load_kg >= 60 && x.reps >= 8], ["10 strict pull-ups", "Pull-ups", x => x.reps >= 10]];
   return `<div class="card"><h2><span>Phase bosses</span></h2>${boss.map(([n, ex, f]) => { const beat = sets.some(s => s.exercise === ex && f(s)); return `<div class="row"><div class="l"><b>${n}</b></div><div class="r ${beat ? "ok" : ""}">${beat ? "Defeated" : "Not yet"}</div></div>`; }).join("")}</div>`;
 }
 function xpStrip() {
@@ -344,9 +367,10 @@ async function finishSession() {
       const done = doc.sets.filter(x => x.exercise === r.exercise && !x.skipped);
       if (!done.length) { r.note = doc.sets.some(x => x.exercise === r.exercise && x.skipped) ? "Skipped " + doc.date.slice(5) : r.note; continue; }
       const top = topOf(r.target), reps = done.map(x => x.reps);
-      if (BW(r.exercise)) { r.load = "BW"; r.note = "Beat " + reps.join(" / "); continue; }
+      if (BW(r.exercise)) { r.load = "BW"; r.note = PROF && PROF.goal === "preg" ? "Same again: " + reps.join(" / ") : "Beat " + reps.join(" / "); continue; }
       const max = Math.max(...done.map(x => x.load_kg));
-      if (top && done.every(x => x.reps >= top)) { r.load = (max + STEP(r.exercise)) + sfx(r.load); r.note = "Up from " + max + " kg"; }
+      if (PROF && PROF.goal === "preg") { r.load = max + sfx(r.load); r.note = "Hold steady at " + max + " kg · keep 2–3 reps in reserve"; }
+      else if (top && done.every(x => x.reps >= top)) { r.load = (max + STEP(r.exercise)) + sfx(r.load); r.note = "Up from " + max + " kg"; }
       else { r.load = max + sfx(r.load); r.note = "Beat " + reps.join(" / "); }
     }
     const nextName = ROT[(ROT.indexOf(doc.session) + 1) % ROT.length], base = new Date(doc.date + "T00:00:00");
@@ -460,6 +484,7 @@ function allLifts() {
   return out.filter(([ex]) => series(ex).length);
 }
 function mesoCard() {
+  if (GEN()) return "";
   const W = 6, cur = Math.floor((new Date(today() + "T00:00:00") - MESO2_START) / 864e5 / 7) + 1, wk = [];
   for (let w = 1; w <= W; w++) { const m = new Date(MESO2_START); m.setDate(m.getDate() + (w - 1) * 7); const ms = iso(m);
     wk.push({ w, lifts: new Set(D.sessions.filter(x => mondayOf(x.date) === ms && ROT.includes(x.session) && (x.sets || []).some(z => !z.skipped)).map(x => x.session)).size, runs: D.runs.filter(r => mondayOf(r.date) === ms).length, dl: w === W }); }
@@ -708,8 +733,8 @@ function vToday() {
     <button class="btn ${doc.done ? "" : "pri"}" data-tr="finish" ${doc.done ? "disabled" : ""}>${doc.done ? "Saved" : "Finish"}</button></div>
     <div class="bar"><i style="width:${totS ? Math.round(doneS / totS * 100) : 0}%"></i></div>
     <div class="note">Exercise ${Math.min(doneE + 1, exs.length || 1)} of ${exs.length} · ${doneS}/${totS} sets${mins ? ` · ${mins} min` : ""}${doc.done ? ` · <span style="color:var(--good)">Complete</span>` : ""}</div>
-    ${isRunDay() || D.runs.some(r => r.date === today()) ? `<div class="acts"><button class="btn sm" data-tr="runday">Run day</button></div>` : `<div class="note">Next run: week ${nextRun().w} · session ${nextRun().s} · ${esc(nextRunDay())} <button class="linkb" data-tr="runtoday">Run today</button></div>`}</div>`;
-  const gw = GENWU[(name || "").split(" ")[0]];
+    ${!RUNNER() ? "" : isRunDay() || D.runs.some(r => r.date === today()) ? `<div class="acts"><button class="btn sm" data-tr="runday">Run day</button></div>` : `<div class="note">Next run: week ${nextRun().w} · session ${nextRun().s} · ${esc(nextRunDay())} <button class="linkb" data-tr="runtoday">Run today</button></div>`}</div>`;
+  const gw = (GENWU[(name || "").split(" ")[0]] || (GEN() && PROF.goal !== "preg" ? "3 min: easy cardio · arm circles · leg swings ×10/side · bodyweight squats ×10" : "")).replace(GEN() ? " (knee)" : "\u0000", "");
   if (gw && !doc.sets.length && !doc.done) h += `<div class="card"><div class="lbl">General warm-up</div><div class="note">${esc(gw)}</div></div>`;
   for (const ex of exs) {
     const t = tg.find(r => r.exercise === ex) || { load: "", target: "Extra", note: "" }, done = doneOf(ex), on = ui.ex === ex, n = nOf(tg, ex);

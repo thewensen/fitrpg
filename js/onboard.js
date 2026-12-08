@@ -38,6 +38,7 @@ function draw() {
   let body = "";
   if (q.k === "body") body = `
     <label class="lbl">Sex</label><div class="obopts row3">${[["m", "Male"], ["f", "Female"], ["x", "Prefer not to say"]].map(([k, l]) => `<button class="obopt ${a.sex === k ? "on" : ""}" data-ob="sex" data-v="${k}"><b>${l}</b></button>`).join("")}</div>
+    <div class="obrow"><div><label class="lbl">Age</label><input id="oba" type="number" inputmode="numeric" min="13" max="100" value="${esc(a.age || "")}" placeholder="30"></div><div></div></div>
     <div class="obrow"><div><label class="lbl">Height (cm)</label><input id="obh" type="number" inputmode="numeric" min="120" max="230" value="${esc(a.h)}" placeholder="175"></div>
     <div><label class="lbl">Weight (kg)</label><input id="obw" type="number" inputmode="decimal" min="30" max="250" step="0.1" value="${esc(a.w)}" placeholder="75"></div></div>`;
   else if (q.k === "goal") body = `<div class="obopts">${GOALS.filter(g => !(g[0] === "preg" && a.sex === "m")).map(([k, l, d]) => `<button class="obopt ${a.goal === k ? "on" : ""}" data-ob="goal" data-v="${k}"><b>${l}</b><span>${d}</span></button>`).join("")}</div>`;
@@ -55,7 +56,7 @@ function draw() {
       <button class="btn pri" data-ob="next" ${ok ? "" : "disabled"}>${O.step === n - 1 ? "Finish" : "Continue"}</button></div>
   </div>`;
 }
-function readBody() { const h = document.getElementById("obh"), w = document.getElementById("obw"); if (h) O.a.h = h.value; if (w) O.a.w = w.value; }
+function readBody() { const g = document.getElementById("oba"); if (g) O.a.age = g.value; const h = document.getElementById("obh"), w = document.getElementById("obw"); if (h) O.a.h = h.value; if (w) O.a.w = w.value; }
 
 export function onClick(e) {
   if (!O.el || !O.el.contains(e.target)) return false;
@@ -79,7 +80,7 @@ export function onClick(e) {
 }
 
 async function finish() {
-  const a = O.a, profile = { goal: a.goal || "muscle", focus: a.goal === "muscle" ? (a.focus || "balanced") : null, trimester: a.goal === "preg" ? a.tri : null, sex: a.sex, height_cm: +a.h || null, weight_kg: +a.w || null, experience: a.exp, location: a.where, equipment: a.eq, mode: a.mode, days: +a.days || null, minutes: +a.mins || null, updated: new Date().toISOString() };
+  const a = O.a, profile = { goal: a.goal || "muscle", focus: a.goal === "muscle" ? (a.focus || "balanced") : null, trimester: a.goal === "preg" ? a.tri : null, sex: a.sex, age: +a.age || null, height_cm: +a.h || null, weight_kg: +a.w || null, experience: a.exp, location: a.where, equipment: a.eq, mode: a.mode, days: +a.days || null, minutes: +a.mins || null, updated: new Date().toISOString() };
   try { await db.doc("settings/profile").set(profile); await db.doc("settings/theme").set({ ...theme.current(), updated: profile.updated }); } catch { }
   if (a.mode === "own") return O.done("own");
   O.plan = recommend(profile); O.preview = true; preview();
@@ -228,6 +229,7 @@ export function recommend(p) {
   const [name, wos, wd] = SPLITS[key];
   let per = PER[p.minutes] || 5; if (goal === "strength" || goal === "hybrid") per = Math.max(3, per - 1); if (preg) per = Math.min(per, 5);
   const bw = p.weight_kg, sexF = p.sex === "f" ? .65 : p.sex === "x" ? .8 : 1, expF = { new: 1, mid: 1.35, adv: 1.7 }[exp];
+  const ageF = !p.age ? 1 : p.age >= 65 ? .75 : p.age >= 55 ? .85 : p.age >= 45 ? .93 : p.age < 18 ? .85 : 1;
   const goalF = { strength: 1.1, fat: .9, fit: .9, hybrid: .95, preg: .6 }[goal] || 1;
   const has = c => c.need.every(k => eq.has(k)) && (!preg || (!PREG_NO.test(c.n) && !(tri !== "1" && tri !== "post" && SUPINE.test(c.n)) && !(tri === "3" && LATE.test(c.n))));
   const round = (v, step) => Math.max(step, Math.round(v / step) * step);
@@ -252,7 +254,7 @@ export function recommend(p) {
     if (c.kind === "b" || c.kind === "t" || c.kind === "f") return c.n.includes("Band") || c.kind === "f" ? "" : "BW";
     if (!c.r || !bw) return "";
     const perHand = c.need.includes("db") || c.n.startsWith("Goblet");
-    return String(round(bw * c.r * sexF * expF * goalF, perHand ? 2 : 2.5));
+    return String(round(bw * c.r * sexF * expF * goalF * ageF, perHand ? 2 : 2.5));
   };
   // Muscle focus: on workouts that train it, its exercises move up front, get an extra exercise and one more set each
   const FOC = { chest: ["hpush", "incline", "hpush:1"], back: ["vpull", "hpull", "hpull:1"], shoulders: ["vpush", "lateral", "rear", "lateral:1"], arms: ["biceps", "triceps", "biceps:1", "triceps:1"], legs: ["squat", "quad", "ham", "lunge", "calf"], glutes: ["glute", "hinge", "lunge", "glute:1"] }[p.focus] || null;
@@ -275,6 +277,6 @@ export function recommend(p) {
   const PLACE = { gym: "at the gym", homegym: "in your home gym", street: "at the street gym", home: "at home" };
   const freq = /Full Body/.test(name) ? ({ 2: "twice", 3: "three times" }[days]) : key === "3x" ? "once" : "twice";
   const GW = { muscle: "To build muscle, sets sit in the 6–15 rep range where growth happens" + (FOC ? `, and your ${p.focus} get priority: trained early in the session with an extra exercise and an extra set` : ""), strength: "To get stronger, the big lifts come first with heavy, low-rep sets and fewer extras", fat: "To lose fat while keeping muscle, sets run a little higher in reps and each session ends with a short conditioning finisher", fit: "For overall fitness, this keeps sessions balanced and moderate", hybrid: `To run and lift, this keeps lifting to ${days} days with lower volume so your legs stay fresh for running${asked > days ? " on the other days" : ""}`, preg: "For pregnancy, loads are kept light (stop with 2–3 reps still in the tank), heavy hinging, crunches and high-impact moves are left out" + (tri === "2" || tri === "3" ? ", nothing has you lying flat on your back" : "") + (tri === "3" ? ", and lunges are swapped for steadier moves" : "") };
-  const why = `${GW[goal]}. ${days === 6 && exp === "new" && !preg ? "4 days is a better start than 6, so this uses Upper / Lower (add days later). " : ""}${preg && asked > days ? "It caps training at 4 days a week to leave room for rest. " : ""}It trains every muscle ${freq} a week in about ${p.minutes || 45} minutes, ${eq.size && !(eq.size === 1 && eq.has("home")) ? "using what you have " + (PLACE[p.location] || "") : "using only your bodyweight"}.${preg ? " Check with your doctor or midwife before starting, and stop if anything feels wrong (pain, dizziness, bleeding or shortness of breath)." : ""}`;
+  const why = `${GW[goal]}. ${days === 6 && exp === "new" && !preg ? "4 days is a better start than 6, so this uses Upper / Lower (add days later). " : ""}${preg && asked > days ? "It caps training at 4 days a week to leave room for rest. " : ""}It trains every muscle ${freq} a week in about ${p.minutes || 45} minutes, ${eq.size && !(eq.size === 1 && eq.has("home")) ? "using what you have " + (PLACE[p.location] || "") : "using only your bodyweight"}.${p.age >= 50 && !preg ? " Starting weights are set a little lighter for your age; spend an extra few minutes warming up." : ""}${p.age && p.age < 18 ? " Starting weights are kept light: focus on technique before load, ideally with a coach." : ""}${preg ? " Check with your doctor or midwife before starting, and stop if anything feels wrong (pain, dizziness, bleeding or shortness of breath)." : ""}`;
   return { name, why, w, loads: !!bw && w.some(x => x.xs.some(e => /^\d/.test(e[2]))) };
 }

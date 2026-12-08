@@ -76,7 +76,7 @@ async function afterSetup(to) {
 }
 let ob = null;
 async function onboarding() {
-  ob = await import("./onboard.js?v=25");
+  ob = await import("./onboard.js?v=27");
   ["v-train", "v-program", "v-settings"].forEach(id => $("#" + id).hidden = true);
   let box = $("#v-onboard"); if (!box) { box = document.createElement("section"); box.id = "v-onboard"; main.append(box); }
   box.hidden = false; document.body.classList.remove("hasdock"); view = "onboard"; scrollTo(0, 0);

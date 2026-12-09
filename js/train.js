@@ -179,6 +179,8 @@ const quests = w => GEN() ? questsGen(w) : [["Beat the logbook on 6 exercises", 
   ["Push every compound set hard", "Finish at 0–2 reps in reserve", w.hard, Math.max(w.comp, 12)],
   ["Complete all 4 lifting sessions", "Upper A, Lower B, Upper B, Lower A", w.lifts, 4],
   ["Complete this week's 2 runs", "Full run/walk plan, Wed + Sat", w.runs, 2]];
+// The program's interval plan (if any) drives run days too, so Today and Program show the same week
+const ivRow = () => ((D.targets && D.targets.rows) || []).find(r => r.iv && r.iv.plan && r.iv.plan.length);
 function nextRun() { const rs = [...D.runs].filter(r => r.plan_week).sort((a, b) => a.date < b.date ? -1 : 1), l = rs[rs.length - 1]; if (!l) return { w: 1, s: 1 }; const w = +l.plan_week || 1, s = +l.session || 1; return s >= 2 ? { w: Math.min(8, w + 1), s: 1 } : { w, s: 2 }; }
 function runDays() { if (!GEN()) return RUN_DAYS; const used = new Set(Object.values(DAYS)); return [3, 6, 0, 2, 4, 1, 5].filter(d => !used.has(d)).slice(0, 2); }
 const isRunDay = () => RUNNER() && runDays().includes(new Date().getDay());
@@ -875,6 +877,7 @@ function phases(w) { if (R.iv) return ivPhases(R.iv, w); const [n, run, walk] = 
 function runState() { if (!R.t0) return null; const P = phases(R.w), e = ((R.pauseAt || Date.now()) - R.t0 - R.paused) / 1000; let acc = 0; for (let i = 0; i < P.length; i++) { if (e < acc + P[i].d) return { P, i, left: acc + P[i].d - e, el: e, total: P.reduce((a, b) => a + b.d, 0) }; acc += P[i].d; } return { P, i: P.length, left: 0, el: e, total: acc, done: true }; }
 const saveR = () => { try { localStorage.setItem("il-run", JSON.stringify(R)); } catch { } };
 function vRun() {
+  if (!R.t0 && !R.ex) { const ir = ivRow(); if (ir) { if (!R.iv || R.src !== ir.session + "|" + ir.exercise || R.iv.wk !== ir.iv.wk && R.w === R.iv.wk) { R.iv = clone(ir.iv); R.w = ir.iv.wk; R.src = ir.session + "|" + ir.exercise; } } else if (R.iv && R.src) { delete R.iv; delete R.src; R.w = 0; } }
   const st = runState(), nr = R.iv ? { w: R.iv.wk, s: 1 } : nextRun(); if (!R.t0) { R.w = R.w || nr.w; R.s = R.s || nr.s; }
   const [n, run, walk] = R.iv ? (R.iv.plan[R.w - 1] || [1, 600, 0]) : PLAN[R.w], C2 = 2 * Math.PI * 45, P = phases(R.w), ci = st ? st.i : -1;
   return head(R.ex ? R.ex : "Run intervals") + `<div class="card runcard"><div class="lbl" id="rlabel">${st ? (st.done ? "Done" : esc(st.P[st.i].l)) : R.iv ? `Week ${R.w} of ${R.iv.plan.length} · ${esc(weekText(R.iv, R.w))}` : `Week ${R.w} · session ${R.s}`}</div>
@@ -910,6 +913,15 @@ async function finishRun() {
     R = { t0: 0, w: 0, s: 0, paused: 0, pauseAt: 0 }; saveR(); clearInterval(RH); RH = null; ui.view = "today";
     if (ok) coachToast(st.done ? "up" : "ok", st.done ? "Every round done" : `${mins} min logged`, st.done ? "Tap Finish and next time moves up a week" : "Not every round finished: you'll repeat this week"); render(); return;
   }
+  if (R.iv && R.src) { const d = today(), src = R.src, wk = R.w;
+    const doc = { date: d, week: weekOf(d), plan_week: wk, session: 1, detail: weekText({ ...R.iv, wk }), run_min: Math.round(runS / 60), walk_min: Math.round(walkS / 60), total_min: Math.round((runS + walkS) / 60), completed: !!st.done, logged_at: new Date().toISOString() };
+    try { await db.doc("runs/" + d + "_IV" + wk).set(doc); D.runs = D.runs.filter(r => !(r.date === d && r.plan_week === wk)).concat([doc]); cache(); } catch { toast("Run not saved"); }
+    // Advance the program's plan: every round done → next week, otherwise repeat
+    const rows = clone(D.targets.rows), r = rows.find(x => x.session + "|" + x.exercise === src);
+    if (r && r.iv) { if (st.done && wk >= r.iv.wk) r.iv.wk = Math.min(r.iv.plan.length, wk + 1); r.call = st.done ? "up" : "same"; r.note = st.done ? (wk >= r.iv.plan.length ? "Plan complete" : "Up to week " + r.iv.wk) : "Repeat week " + wk; r.target = "1 × " + totalMin(r.iv);
+      try { await db.doc("program/targets").set({ rows, updated: new Date().toISOString() }); D.targets = { rows }; } catch { } }
+    coachToast(st.done ? "up" : "ok", st.done ? "Every round done · +40 XP" : `${doc.total_min} min logged`, st.done ? "Next run moves up a week" : "Not every round finished: you'll repeat this week");
+    R = { t0: 0, w: 0, s: 0, paused: 0, pauseAt: 0 }; saveR(); clearInterval(RH); RH = null; ui.view = "today"; render(); return; }
   const [n, run, walk] = PLAN[R.w], d = today();
   const doc = { date: d, week: weekOf(d), plan_week: R.w, session: R.s, detail: `${n} × (${run / 60} run / ${walk / 60} walk) + 5 min walk each end`, run_min: Math.round(runS / 60), walk_min: Math.round(walkS / 60), total_min: Math.round((runS + walkS) / 60), run_kmh: 9.5, walk_kmh: 5, dist_km: Math.round((runS / 3600 * 9.5 + walkS / 3600 * 5) * 100) / 100, surface: "treadmill", completed: !!st.done };
   if (db) { try { await db.doc("runs/" + d + "_W" + R.w + "S" + R.s).set(doc); D.runs = D.runs.filter(r => !(r.date === doc.date && r.plan_week === doc.plan_week && r.session === doc.session)).concat([doc]); cache(); toast("Run logged · +40 XP"); } catch { toast("Run not saved"); } }
@@ -924,9 +936,9 @@ function head(sub) { return `<header class="top"><div><h1>Train</h1><div class="
 function runCard() {
   const rs = D.runs.filter(r => r.date === today()), nr = nextRun();
   if (rs.length) return `<div class="card"><h2><span>Run logged today</span></h2>${rs.map(r => `<div class="row"><div class="l"><b>${r.plan_week ? `Week ${r.plan_week} · session ${r.session}` : "Free run"}</b><span>${[r.dist_km && r.dist_km + " km", r.total_min && r.total_min + " min", r.pace && r.pace + "/km", r.avg_hr && r.avg_hr + " bpm"].filter(Boolean).join(" · ")}</span></div></div>`).join("")}</div>`;
-  const [n, run, walk] = PLAN[nr.w];
+  const [n, run, walk] = PLAN[nr.w], ir = ivRow();
   return `<div class="card"><h2><span>Run day</span><button data-tr="lift">Lift instead</button></h2>
-    <div class="row"><div class="l"><b>Week ${nr.w} · session ${nr.s}</b><span>5 min walk · ${n} × ${fmt(run)} run${walk ? " / " + fmt(walk) + " walk" : ""} · 5 min walk · about ${Math.round((600 + n * run + (n - 1) * walk) / 60)} min</span></div></div>
+    <div class="row"><div class="l">${ir ? `<b>Week ${ir.iv.wk} of ${ir.iv.plan.length}</b><span>${esc(weekText(ir.iv))} · about ${totalMin(ir.iv)} min with warm-up and cool-down</span>` : `<b>Week ${nr.w} · session ${nr.s}</b><span>5 min walk · ${n} × ${fmt(run)} run${walk ? " / " + fmt(walk) + " walk" : ""} · 5 min walk · about ${Math.round((600 + n * run + (n - 1) * walk) / 60)} min</span>`}</div></div>
     <div class="acts"><button class="btn pri" data-tr="view" data-k="run">Start interval timer</button></div></div>
   <div class="card"><h2><span>Log from Apple Watch</span></h2><form class="addp" id="runLog">
     <input name="dist" inputmode="decimal" placeholder="Distance (km)" aria-label="Distance in km"><input name="time" inputmode="decimal" placeholder="Total time (min)" aria-label="Total time in minutes">
@@ -984,7 +996,7 @@ function vToday() {
     <button class="btn ${doc.done ? "" : "pri"}" data-tr="finish" ${doc.done ? "disabled" : ""}>${doc.done ? "Saved" : "Finish"}</button></div>
     <div class="bar"><i style="width:${totS ? Math.round(doneS / totS * 100) : 0}%"></i></div>
     <div class="note">Exercise ${Math.min(doneE + 1, exs.length || 1)} of ${exs.length} · ${doneS}/${totS} sets${mins ? ` · ${mins} min` : ""}${doc.done ? ` · <span style="color:var(--good)">Complete</span>` : ""}</div>
-    ${!RUNNER() ? "" : isRunDay() || D.runs.some(r => r.date === today()) ? `<div class="acts"><button class="btn sm" data-tr="runday">Run day</button></div>` : `<div class="note">Next run: week ${nextRun().w} · session ${nextRun().s} · ${esc(nextRunDay())} <button class="linkb" data-tr="runtoday">Run today</button></div>`}</div>`;
+    ${!RUNNER() ? "" : isRunDay() || D.runs.some(r => r.date === today()) ? `<div class="acts"><button class="btn sm" data-tr="runday">Run day</button></div>` : `<div class="note">Next run: ${ivRow() ? "interval week " + ivRow().iv.wk : `week ${nextRun().w} · session ${nextRun().s}`} · ${esc(nextRunDay())} <button class="linkb" data-tr="runtoday">Run today</button></div>`}</div>`;
   const gw = (GENWU[(name || "").split(" ")[0]] || (GEN() && PROF.goal !== "preg" ? "3 min: easy cardio · arm circles · leg swings ×10/side · bodyweight squats ×10" : "")).replace(GEN() ? " (knee)" : "\u0000", "");
   if (gw && !doc.sets.length && !doc.done) h += `<div class="card"><div class="lbl">General warm-up</div><div class="note">${esc(gw)}</div></div>`;
   for (const ex of exs) {

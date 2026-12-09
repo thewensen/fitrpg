@@ -910,11 +910,13 @@ async function finishRun() {
     doc.sets.push({ exercise: ex, muscle: "Cardio", set: n, cardio: true, minutes: mins, km: null, reps: mins, load_kg: 0, iv: { wk: R.w, done: !!st.done, work_min: Math.round(runS / 60) } });
     doc.week = weekOf(doc.date); if (!doc.started) doc.started = new Date().toISOString(); doc.updated = new Date().toISOString();
     const ok = await saveSession(doc);
+    if (ok) ui.speedAsk = { kind: "set", date: doc.date, ex, set: n, run: Math.round(runS / 60), walk: Math.round(walkS / 60) };
     R = { t0: 0, w: 0, s: 0, paused: 0, pauseAt: 0 }; saveR(); clearInterval(RH); RH = null; ui.view = "today";
     if (ok) coachToast(st.done ? "up" : "ok", st.done ? "Every round done" : `${mins} min logged`, st.done ? "Tap Finish and next time moves up a week" : "Not every round finished: you'll repeat this week"); render(); return;
   }
   if (R.iv && R.src) { const d = today(), src = R.src, wk = R.w;
     const doc = { date: d, week: weekOf(d), plan_week: wk, session: 1, detail: weekText({ ...R.iv, wk }), run_min: Math.round(runS / 60), walk_min: Math.round(walkS / 60), total_min: Math.round((runS + walkS) / 60), completed: !!st.done, logged_at: new Date().toISOString() };
+    ui.speedAsk = { kind: "run", path: "runs/" + d + "_IV" + wk, run: doc.run_min, walk: doc.walk_min };
     try { await db.doc("runs/" + d + "_IV" + wk).set(doc); D.runs = D.runs.filter(r => !(r.date === d && r.plan_week === wk)).concat([doc]); cache(); } catch { toast("Run not saved"); }
     // Advance the program's plan: every round done → next week, otherwise repeat
     const rows = clone(D.targets.rows), r = rows.find(x => x.session + "|" + x.exercise === src);
@@ -924,6 +926,7 @@ async function finishRun() {
     R = { t0: 0, w: 0, s: 0, paused: 0, pauseAt: 0 }; saveR(); clearInterval(RH); RH = null; ui.view = "today"; render(); return; }
   const [n, run, walk] = PLAN[R.w], d = today();
   const doc = { date: d, week: weekOf(d), plan_week: R.w, session: R.s, detail: `${n} × (${run / 60} run / ${walk / 60} walk) + 5 min walk each end`, run_min: Math.round(runS / 60), walk_min: Math.round(walkS / 60), total_min: Math.round((runS + walkS) / 60), run_kmh: 9.5, walk_kmh: 5, dist_km: Math.round((runS / 3600 * 9.5 + walkS / 3600 * 5) * 100) / 100, surface: "treadmill", completed: !!st.done };
+  ui.speedAsk = { kind: "run", path: "runs/" + d + "_W" + R.w + "S" + R.s, run: doc.run_min, walk: doc.walk_min };
   if (db) { try { await db.doc("runs/" + d + "_W" + R.w + "S" + R.s).set(doc); D.runs = D.runs.filter(r => !(r.date === doc.date && r.plan_week === doc.plan_week && r.session === doc.session)).concat([doc]); cache(); toast("Run logged · +40 XP"); } catch { toast("Run not saved"); } }
   R = { t0: 0, w: 0, s: 0, paused: 0, pauseAt: 0 }; saveR(); clearInterval(RH); RH = null; ui.view = "today"; render();
 }
@@ -935,7 +938,7 @@ const seg = () => `<div class="segbar appnav">${[["today", "Today"], ["quests", 
 function head(sub) { return `<header class="top"><div><h1>Train</h1><div class="sub">${esc(sub)}</div></div><div class="hbtns"><button class="hbtn" data-tr="timer" aria-label="Rest timer" title="Rest timer"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg></button></div></header>${D.ready || D.sessions.length ? xpStrip() : ""}${seg()}`; }
 function runCard() {
   const rs = D.runs.filter(r => r.date === today()), nr = nextRun();
-  if (rs.length) return `<div class="card"><h2><span>Run logged today</span></h2>${rs.map(r => `<div class="row"><div class="l"><b>${r.plan_week ? `Week ${r.plan_week} · session ${r.session}` : "Free run"}</b><span>${[r.dist_km && r.dist_km + " km", r.total_min && r.total_min + " min", r.pace && r.pace + "/km", r.avg_hr && r.avg_hr + " bpm"].filter(Boolean).join(" · ")}</span></div></div>`).join("")}</div>`;
+  if (rs.length) return `<div class="card"><h2><span>Run logged today</span></h2>${rs.map(r => `<div class="row"><div class="l"><b>${r.plan_week ? `Week ${r.plan_week} · session ${r.session}` : "Free run"}</b><span>${[r.dist_km && r.dist_km + " km", r.total_min && r.total_min + " min", r.run_kmh && "run " + r.run_kmh + " km/h", r.walk_kmh && "walk " + r.walk_kmh + " km/h", r.pace && r.pace + "/km", r.avg_hr && r.avg_hr + " bpm"].filter(Boolean).join(" · ")}</span></div></div>`).join("")}</div>`;
   const [n, run, walk] = PLAN[nr.w], ir = ivRow();
   return `<div class="card"><h2><span>Run day</span><button data-tr="lift">Lift instead</button></h2>
     <div class="row"><div class="l">${ir ? `<b>Week ${ir.iv.wk} of ${ir.iv.plan.length}</b><span>${esc(weekText(ir.iv))} · about ${totalMin(ir.iv)} min with warm-up and cool-down</span>` : `<b>Week ${nr.w} · session ${nr.s}</b><span>5 min walk · ${n} × ${fmt(run)} run${walk ? " / " + fmt(walk) + " walk" : ""} · 5 min walk · about ${Math.round((600 + n * run + (n - 1) * walk) / 60)} min</span>`}</div></div>
@@ -1096,11 +1099,25 @@ function initWheels() {
     w.addEventListener("click", e => { const it = e.target.closest(".wi"); if (it) w.scrollTo({ top: items.indexOf(it) * h, behavior: "smooth" }); });
   }
 }
+// After a run: ask for running and walking speed (km/h), prefilled with last time's
+function lastSpeeds() { try { return JSON.parse(localStorage.getItem("il-speed")) || ["", ""]; } catch { return ["", ""]; } }
+function speedSheet() { const q = ui.speedAsk; if (!q) return ""; const [r, w] = lastSpeeds();
+  return `<div class="sheet on"><div class="pane"><h3>How fast did you go?</h3><div class="note">${q.run} min running · ${q.walk} min walking. Treadmill speed or your watch's average.</div>
+    <div class="spdrow"><label>Running<input id="spdRun" inputmode="decimal" placeholder="km/h" value="${esc(String(r || ""))}"></label>${q.walk ? `<label>Walking<input id="spdWalk" inputmode="decimal" placeholder="km/h" value="${esc(String(w || ""))}"></label>` : ""}</div>
+    <div class="acts"><button class="btn" data-tr="spdskip">Skip</button><button class="btn pri" data-tr="spdsave">Save</button></div></div></div>`; }
+async function saveSpeed() { const q = ui.speedAsk; if (!q) return; const num = id => { const v = parseFloat(String(el.querySelector(id)?.value || "").replace(",", ".")); return v > 0 && v < 40 ? v : null; };
+  const rk = num("#spdRun"), wk = num("#spdWalk"); ui.speedAsk = null; if (!rk && !wk) { render(); return; }
+  const km = Math.round(((rk || 0) * q.run + (wk || 0) * q.walk) / 6) / 10;
+  try { localStorage.setItem("il-speed", JSON.stringify([rk || "", wk || ""])); } catch { }
+  try { if (q.kind === "run") { const r = D.runs.filter(x => x.date === q.path.slice(5, 15)).pop(); if (!r) throw 0;
+      Object.assign(r, { run_kmh: rk, walk_kmh: wk, dist_km: km || r.dist_km }); await db.doc(q.path).set(r); cache(); }
+    else { const doc = clone(D.sessions.find(x => x.date === q.date) || curDoc()), x = doc.sets.find(x => x.exercise === q.ex && x.set === q.set); if (x) { Object.assign(x, { km, iv: { ...(x.iv || {}), run_kmh: rk, walk_kmh: wk } }); doc.updated = new Date().toISOString(); await saveSession(doc); } }
+    toast(`Saved · about ${km} km`); } catch { toast("Speed not saved"); } render(); }
 export function render() {
   if (!el) return;
   checkTrophies();
   if (!D.ready && !D.sessions.length) { el.innerHTML = head("Loading your program…") + `<div class="card">${sk(5)}</div>`; return; }
-  el.innerHTML = (D.err ? `<div class="banner"><b>Not live</b><div class="small">${esc(D.err)}</div></div>` : "") + (ui.view === "quests" ? vQuests() : ui.view === "progress" ? vProgress() : ui.view === "coach" ? vCoach() : ui.view === "run" ? vRun() : vToday());
+  el.innerHTML = (D.err ? `<div class="banner"><b>Not live</b><div class="small">${esc(D.err)}</div></div>` : "") + (ui.view === "quests" ? vQuests() : ui.view === "progress" ? vProgress() : ui.view === "coach" ? vCoach() : ui.view === "run" ? vRun() : vToday()) + speedSheet();
   const f = el.querySelector(".pickq"); if (f && ui.picker?.focus) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
   const ri = el.querySelector(".repsin"); if (ri && ui.repsOther) { ri.focus(); }
   initWheels();
@@ -1114,6 +1131,8 @@ export function onClick(e) {
   if ((a === "pick-close") && b.classList.contains("sheet") && e.target !== b) return;
   const doc = curDoc();
   switch (a) {
+    case "spdsave": saveSpeed(); return;
+    case "spdskip": ui.speedAsk = null; render(); return;
     case "view": ui.view = b.dataset.k; if (ui.view !== "coach") window.scrollTo(0, 0); render(); break;
     case "timer": startTimer(150); break;
     case "trophy": trophyToast(b.dataset.id); break;
